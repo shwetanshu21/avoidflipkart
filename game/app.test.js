@@ -14,7 +14,7 @@ const controller = readFileSync(appModuleUrl, 'utf8')
   .replace(/^import .+;\n/gm, '')
   .replace(/\bimport\.meta\.url\b/g, JSON.stringify(appModuleUrl.href));
 
-function mount(storage = {}, { width = 1200, reducedMotion = true } = {}) {
+function mount(storage = {}, { width = 1200, reducedMotion = true, search = '' } = {}) {
   const entries = new Map(Object.entries(storage));
   const elements = new Map();
   const tasks = [];
@@ -57,7 +57,7 @@ function mount(storage = {}, { width = 1200, reducedMotion = true } = {}) {
   const context = vm.createContext({
     ...engine, ...content, document, URL, URLSearchParams,
     window: { innerWidth: width, scrollTo() {}, addEventListener() {} },
-    location: { search: '' },
+    location: { search },
     localStorage: {
       getItem: key => entries.get(key) ?? null,
       setItem: (key, value) => entries.set(key, value),
@@ -175,7 +175,7 @@ test('invalid preferences never hide or overwrite valid Express and Full career 
 test('legacy Full migration preserves an explicit mute preference and uses legacy sound only as a fallback', () => {
   const legacy = JSON.parse(engine.serializeState(engine.createState(444)));
   legacy.version = 1;
-  for (const key of ['mode', 'pendingReview', 'review', 'reviewOutcome', 'termination']) delete legacy[key];
+  for (const key of ['caseMix', 'mode', 'pendingReview', 'review', 'reviewOutcome', 'termination']) delete legacy[key];
   for (const prefs of [{ sound: false }, {}]) {
     const app = mount({
       'closed-career-v1': envelope(legacy, 8000, true, 1),
@@ -338,4 +338,36 @@ test('pause and resume retain a usable focus target without scrolling or changin
       { type: 'focus', preventScroll: true, selector: target },
     ]);
   }
+});
+
+
+test('daily and shared shifts match their seeds without silently replacing an active Express save', () => {
+  const existing = engine.createState(892, 'express');
+  const storage = { 'closed-career-v2:express': envelope(existing, 1234) };
+  const app = mount(storage, { search: '?mode=express&seed=4242&mix=2' });
+  app.action('shared-shift');
+  assert.match(app.body(), /replace the current/i);
+  assert.deepEqual(app.saved('express'), existing);
+  app.action('close-modal');
+  assert.deepEqual(app.saved('express'), existing);
+  app.action('shared-shift');
+  app.action('confirm-deck');
+  assert.deepEqual(app.state(), engine.createState(4242, 'express'));
+  assert.match(app.read('shareUrl()'), /seed=4242&mix=2$/);
+  app.action('home');
+  app.action('daily-shift');
+  assert.equal(app.state().seed, 4242);
+  app.action('confirm-deck');
+  assert.equal(app.state().seed, app.read('dailyDeck().seed'));
+  assert.equal(app.state().mode, 'express');
+});
+
+test('starting a new run after a shared deck does not silently play the challenge again', () => {
+  const app = mount({}, { search: '?mode=express&seed=4242&mix=2' });
+  app.action('start-express');
+  assert.equal(app.state().seed, 4242);
+  app.action('home');
+  app.action('restart-express');
+  app.action('confirm-reset');
+  assert.notEqual(app.state().seed, 4242);
 });

@@ -90,3 +90,28 @@ main{max-width:1380px;margin:auto;padding:0 clamp(20px,4vw,64px)}.eyebrow,.tiny-
   .topbar { justify-content: center; }
   .topbar nav { margin-inline: auto; }
 }
+
+/* Special shifts sit below the standard starts; they don't get in the way of
+   getting straight back to the inbox. */
+.shift-challenges {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px 24px;
+  padding: 17px 22px;
+  border: 1px solid #375d80;
+  border-radius: 7px;
+  background: #0c2b48;
+}
+.shift-challenges .eyebrow { color: var(--amber); }
+.shift-challenges h2 { margin: 4px 0; font-size: 18px; }
+.shift-challenges p { margin: 0; color: #b5cee2; font-size: 13px; line-height: 1.6; }
+.shift-challenges .secondary-button { min-height: 44px; justify-content: space-between; }
+.boot-guide { max-width: 65ch; margin: 56px auto; color: #c9dff0; line-height: 1.7; }
+.boot-guide h1 { font-size: clamp(27px, 5vw, 44px); color: white; line-height: 1.2; }
+.boot-guide h2 { font-size: 18px; margin: 20px 0 6px; color: white; }
+.boot-guide a { color: var(--amber); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 600px) {
+  .shift-challenges { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 15px; }
+  .shift-challenges .secondary-button { justify-self: start; }
+}

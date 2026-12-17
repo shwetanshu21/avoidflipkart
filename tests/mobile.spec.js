@@ -162,7 +162,7 @@ test('game controls, history, achievements, pause and separate career saves stay
   await expect(page.locator('.pause-overlay [data-action="pause"]')).toBeInViewport({ ratio: 1 });
   await activate(page.locator('.pause-overlay [data-action="pause"]'));
 
-  const initial = createState(seed, 'express');
+  const initial = createState(seed, 'express', 1);
   const choice = getCurrentCase(initial).choices.find(item => item.kind === 'risk');
   await activate(page.locator(`[data-choice="${choice.id}"]`));
   await expect(page.locator('#result-panel')).toBeVisible();
@@ -198,7 +198,7 @@ test('game controls, history, achievements, pause and separate career saves stay
 test('all fourteen Express cases and promotion dialogs can be completed by touch', async ({ page }, info) => {
   test.setTimeout(90_000);
   await startExpress(page);
-  let state = createState(seed, 'express');
+  let state = createState(seed, 'express', 1);
   for (let index = 0; index < 14; index++) {
     const choice = getCurrentCase(state).choices.find(item => item.kind === 'risk');
     await activate(page.locator(`[data-choice="${choice.id}"]`));
@@ -213,6 +213,31 @@ test('all fourteen Express cases and promotion dialogs can be completed by touch
   await screenshot(page, info, 'express-complete');
   await activate(page.locator('.terminal-actions [data-action="new-run"]'));
   await expect(page.locator('#case-title')).toBeVisible();
+});
+
+test('daily and shared shifts show the deck without replacing a save by surprise', async ({ page }) => {
+  await ready(page, '/game/?mode=express&seed=4242&mix=2');
+  await activate(page.getByRole('button', { name: /Play Express/ }));
+  const exact = createState(4242, 'express');
+  await expect(page.locator('#case-title')).toHaveText(getCurrentCase(exact).subject);
+  await activate(page.locator('.desk-home'));
+  await touchTarget(page.getByRole('button', { name: /Play today’s shift/ }));
+  await activate(page.getByRole('button', { name: /Play today’s shift/ }));
+  const confirm = page.locator('#game-dialog');
+  await expect(confirm).toContainText('will replace');
+  await fitsViewport(page, confirm);
+  await activate(confirm.getByRole('button', { name: /Keep my current run/ }));
+  await activate(page.getByRole('button', { name: /Resume Express/ }));
+  await expect(page.locator('#case-title')).toHaveText(getCurrentCase(exact).subject);
+  await activate(page.locator('.desk-home'));
+  await activate(page.getByRole('button', { name: /Play today’s shift/ }));
+  await activate(confirm.getByRole('button', { name: /Replace this save and play/ }));
+  await expect(page.locator('#case-title')).toBeVisible();
+  const day = await page.evaluate(() => Number(new Date().toISOString().slice(0, 10).replaceAll('-', '')) ^ 0x6d2b79f5);
+  const daily = createState(day, 'express');
+  const incident = getCurrentCase(daily);
+  await expect(page.locator('#case-title')).toHaveText(incident.isCurated ? incident.subject : incident.title);
+  await noHorizontalOverflow(page);
 });
 
 test('game challenge copying and result-image download work on touch screens', async ({ page }) => {
@@ -240,7 +265,7 @@ test('game challenge copying and result-image download work on touch screens', a
 
 test('HR questions scroll into view and firing remains playable on a short screen', async ({ page }, info) => {
   await startExpress(page);
-  let state = createState(seed, 'express');
+  let state = createState(seed, 'express', 1);
   for (let index = 0; index < 7 && state.phase !== 'review'; index++) {
     const choice = getCurrentCase(state).choices.find(item => item.kind === 'help');
     await activate(page.locator(`[data-choice="${choice.id}"]`));
@@ -278,6 +303,13 @@ test('HR questions scroll into view and firing remains playable on a short scree
 
 test.describe('readable without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
+  test('the game has a useful crawlable description, mode guide and casebook link', async ({ page }) => {
+    await page.goto('/game/');
+    await expect(page.getByRole('heading', { name: 'CLOSED. The unofficial Flipkart customer-care game' })).toBeVisible();
+    await expect(page.getByText(/daily shift lets friends play the same deck/)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'documented Flipkart delivery casebook' })).toHaveAttribute('href', '/');
+  });
+
   test('the complete casebook, links and native disclosures remain available', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('#hero-heading')).toBeVisible();

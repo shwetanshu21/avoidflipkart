@@ -24,10 +24,10 @@ Both modes follow seven ranks: **Customer Care Executive → Senior Support Exec
 
 | Mode | Cases | Progression and finish |
 | --- | --- | --- |
-| **Express** | 14 curated conversations: two at each rank, with 56 individually written replies | Advances after two handled cases at each rank, independently of score. Survive any HR review to finish the fourteen-case career. |
+| **Express** | 14 shuffled conversations: two at each rank, with a curated opener per rank | Advances after two handled cases at each rank, independently of score. Survive any HR review to finish the fourteen-case career. |
 | **Full Career** | 840 playable cases: 120 per rank | Promotions require approval points and lifetime closed-case quotas. The final celebration follows 20 cases at Walmart CEO; endless play remains available afterward. |
 
-The full library contains 20 original situations per rank, each with six separately authored developments and evidence records. Developments are self-contained. Full Career deals a seeded, shuffled queue without repeats until that rank's 120-case deck is exhausted.
+The full library contains 20 original situations per rank, each with six separately authored developments and evidence records. Express samples two distinct situations per rank, and every new run starts with a new seed. Developments are self-contained. Full Career deals a seeded, shuffled queue without repeats until that rank's 120-case deck is exhausted.
 
 The supplied creative reference contains illustrative incidents and generation matrices, rather than 750 fully expanded records. Selected premises were adapted into original conversations and developments. See [the content notes](game/CONTENT.md) for the library structure, Express selections and provenance.
 
@@ -37,7 +37,7 @@ All four reply options use the same visual treatment. Their category, base point
 
 - Ridiculous closures earn approval points and cool management heat. The most outrageous response earns the highest base reward. Helpful responses cost points and raise heat.
 - Fast closures within 25 seconds earn speed bonuses and build a multiplier up to ×3. Taking longer never fails a case; it only forfeits the speed bonus. The clock stops while reading the outcome.
-- At **100% management heat**, HR calls a review with **three questions**. All three answers are collected before the verdict. Any empathetic answer results in being fired and ends the run; passing all three resets heat to zero and lets the career continue. Answer options receive the same neutral presentation as ordinary replies. A pending review is resolved before a promotion or final victory.
+- At **100% management heat**, HR calls a review with **three questions** from a separate nine-question bank. All three answers are collected before the verdict. Any empathetic answer results in being fired and ends the run; passing all three resets heat to zero and lets the career continue. Answer options receive the same neutral presentation as ordinary replies. A pending review is resolved before a promotion or final victory.
 - Ten-case shifts carry rotating management memos and performance reviews. Achievements, a recent-case record, stamp effects and optional synthesized sound accompany progress. Scores cannot fall below zero.
 
 ### Controls
@@ -58,7 +58,7 @@ Switching away from the tab pauses the timer. Returning requires an explicit res
 
 Express and Full Career have separate automatic browser saves under `closed-career-v2:express` and `closed-career-v2:full`. Valid version 1 careers migrate into Full Career without rescoring their history. Save restoration validates case IDs, scoring and HR progress; an in-progress review, final report or completed Express run can be restored. Restarting a mode requires confirmation and leaves the other mode's progress intact.
 
-The share panel provides a prefilled X post composer, the device's share sheet where available, a copyable challenge and a downloadable **1200 × 630 PNG** result card. Express challenge links carry the mode and seed; a friend's score and save remain their own. If clipboard access is unavailable, the challenge appears in a selectable text field. Sharing never automatically publishes a post.
+The share panel provides a prefilled X post composer, the device's share sheet where available, a copyable challenge and a downloadable **1200 × 630 PNG** result card. Challenge links carry the mode, seed, and deck version; a friend’s score and save remain their own. The daily Express shift uses the same deck for everyone until midnight UTC. If clipboard access is unavailable, the challenge appears in a selectable text field. Sharing never automatically publishes a post.
 
 Gameplay has no backend, account, purchases, analytics, external AI calls or external asset dependencies. Artwork and fonts are served locally, optional sound is synthesized in the browser, and progress stays in the current browser.
 

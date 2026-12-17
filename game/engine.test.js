@@ -13,11 +13,15 @@ function choose(state, kind = 'risk', elapsedMs = 5_000) {
   return resolveChoice(state, choice.id, elapsedMs);
 }
 
-const BUREAUCRATIC = ['hr-01-b', 'hr-02-a', 'hr-03-b'];
-const EMPATHETIC = ['hr-01-a', 'hr-02-b', 'hr-03-c'];
+const EMPATHY = ['a', 'b', 'c', 'b', 'a', 'c', 'b', 'c', 'a'];
+function answerId(question, helpful = false) {
+  const key = EMPATHY[Number(question.id.slice(3)) - 1];
+  assert.ok(key, `Unknown fixture: ${question.id}`);
+  return question.id + '-' + (helpful ? key : key === 'a' ? 'b' : 'a');
+}
 
 function passReview(state) {
-  while (state.phase === 'review') state = answerHRQuestion(state, BUREAUCRATIC[state.review.index]);
+  while (state.phase === 'review') state = answerHRQuestion(state, answerId(getHRQuestion(state)));
   return state;
 }
 
@@ -407,7 +411,7 @@ test('HR requires exactly three neutral questions and blocks advancement until a
     assert.deepEqual(restoreState(serializeState(state)), state);
     assert.deepEqual(getHRQuestion(restoreState(serializeState(state))), question);
     const previous = deepFreeze(state);
-    state = answerHRQuestion(previous, BUREAUCRATIC[index]);
+    state = answerHRQuestion(previous, answerId(question));
     assert.equal(previous.review.index, index);
     assert.equal(state.review.index, index + 1);
     assert.equal(state.score, result.score);
@@ -416,7 +420,7 @@ test('HR requires exactly three neutral questions and blocks advancement until a
       assert.equal(state.phase, 'review');
       assert.equal(state.reviewOutcome, null, 'HR provides no per-answer verdict');
       assert.equal(state.termination, null);
-      assert.equal(answerHRQuestion(state, BUREAUCRATIC[index]), state, 'Stale question answers do nothing');
+      assert.equal(answerHRQuestion(state, answerId(question)), state, 'Stale question answers do nothing');
     }
   }
   assert.equal(state.phase, 'result');
@@ -444,7 +448,7 @@ test('any empathetic HR answer causes game over after question three, with score
     const result = triggerReview();
     let state = advanceCase(result);
     for (let index = 0; index < 3; index += 1) {
-      state = answerHRQuestion(state, index === kindIndex ? EMPATHETIC[index] : BUREAUCRATIC[index]);
+      state = answerHRQuestion(state, answerId(getHRQuestion(state), index === kindIndex));
       if (index < 2) assert.equal(state.phase, 'review', 'Firing is announced only after all three questions');
     }
     assert.equal(state.phase, 'gameover');
@@ -460,7 +464,7 @@ test('any empathetic HR answer causes game over after question three, with score
     assert.equal(getRunStats(state).fired, true);
     assert.equal(advanceCase(state), state);
     assert.equal(choose(state), state);
-    assert.equal(answerHRQuestion(state, BUREAUCRATIC[2]), state);
+    assert.equal(answerHRQuestion(state, state.review.answers[2]), state);
     assert.deepEqual(restoreState(serializeState(state)), state);
   }
 });
@@ -528,9 +532,9 @@ test('a review takes precedence over a promotion or the final Express victory wi
       const complete = advanceCase(passed);
       assert.equal(complete.phase, 'complete');
       assert.deepEqual(restoreState(serializeState(complete)), complete);
-      let fired = answerHRQuestion(review, EMPATHETIC[0]);
-      fired = answerHRQuestion(fired, BUREAUCRATIC[1]);
-      fired = answerHRQuestion(fired, BUREAUCRATIC[2]);
+      let fired = answerHRQuestion(review, answerId(getHRQuestion(review), true));
+      fired = answerHRQuestion(fired, answerId(getHRQuestion(fired)));
+      fired = answerHRQuestion(fired, answerId(getHRQuestion(fired)));
       assert.equal(fired.phase, 'gameover');
       assert.equal(fired.won, false);
       assert.deepEqual(restoreState(serializeState(fired)), fired);
@@ -539,7 +543,8 @@ test('a review takes precedence over a promotion or the final Express victory wi
 });
 
 test('HR save validation rejects invented questions, forged answer histories, skipped reviews, and false verdicts', () => {
-  const valid = answerHRQuestion(advanceCase(triggerReview()), EMPATHETIC[0]);
+  const review = advanceCase(triggerReview());
+  const valid = answerHRQuestion(review, answerId(getHRQuestion(review), true));
   const corruptions = [
     (s) => { s.mode = 'other'; },
     (s) => { s.phase = 'case'; },
@@ -549,12 +554,12 @@ test('HR save validation rejects invented questions, forged answer histories, sk
     (s) => { s.review.index = -1; },
     (s) => { s.review.questionIds[0] = 'hr-missing'; },
     (s) => { s.review.questionIds = Array(100000).fill('hr-01'); },
-    (s) => { s.review.answers[0] = 'hr-02-a'; },
+    (s) => { s.review.answers[0] = s.review.questionIds[1] + '-a'; },
     (s) => { s.review.answers.push('hr-02-a'); },
     (s) => { s.review.empathyCount = 0; },
     (s) => { s.reviewOutcome = { passed: true }; },
     (s) => { s.pendingResult.hrCleared = true; },
-    (s) => { s.history.at(-1).hrAnswers = [BUREAUCRATIC[0]]; },
+    (s) => { s.history.at(-1).hrAnswers = [valid.review.answers[0]]; },
     (s) => { s.phase = 'complete'; },
   ];
   for (const mutate of corruptions) {
@@ -573,7 +578,7 @@ test('HR save validation rejects invented questions, forged answer histories, sk
 function asLegacy(state) {
   const copy = JSON.parse(serializeState(state));
   copy.version = 1;
-  for (const key of ['mode', 'pendingReview', 'review', 'reviewOutcome', 'termination']) delete copy[key];
+  for (const key of ['caseMix', 'mode', 'pendingReview', 'review', 'reviewOutcome', 'termination']) delete copy[key];
   for (const result of [...copy.history, ...(copy.pendingResult ? [copy.pendingResult] : [])]) {
     for (const key of ['rulesVersion', 'reviewTriggered', 'hrCleared', 'hrFailed', 'hrAnswers']) delete result[key];
   }
@@ -617,4 +622,78 @@ test('valid V1 Full careers migrate, preserving existing audit deductions and pe
   assert.equal(newResult.pendingResult.auditPenalty, 0);
   assert.deepEqual(restoreState(serializeState(newResult)), newResult);
   assert.ok(restoreState(JSON.stringify(asLegacy(createState(1)))));
+});
+
+
+test('Express draws a fresh pair per rank, reproduces shared seeds and never repeats a case', () => {
+  const deck = (seed) => {
+    let state = createState(seed, 'express');
+    const ids = [];
+    const subjects = [];
+    for (let count = 0; count < 14; count += 1) {
+      const incident = getCurrentCase(state);
+      ids.push(incident.id);
+      subjects.push(incident.subject);
+      assert.equal(incident.levelId, LEVELS[Math.floor(count / 2)].id);
+      assert.equal(state.phase, 'case');
+      state = play(state);
+    }
+    assert.equal(state.phase, 'complete');
+    assert.equal(new Set(ids).size, 14);
+    for (let index = 0; index < 14; index += 2) assert.notEqual(subjects[index], subjects[index + 1]);
+    return ids;
+  };
+  const one = deck(20261217);
+  assert.deepEqual(one, deck(20261217));
+  assert.notDeepEqual(one, deck(20261218));
+  const deckVariety = new Set(Array.from({ length: 30 }, (_, n) => deck(20261217 + n).join(',')));
+  assert.equal(deckVariety.size, 30);
+  assert.notEqual(createState(20261217).caseId, createState(20261218).caseId);
+});
+
+test('HR draws nine different prompts in its first three reviews and preserves the saved order', () => {
+  let state = createState(20261217, 'full');
+  const asked = new Set();
+  for (let reviewIndex = 0; reviewIndex < 3; reviewIndex++) {
+    for (let count = 0; count < 4; count++) state = advanceCase(choose(state, 'help'));
+    assert.equal(state.phase, 'review');
+    assert.equal(state.review.questionIds.length, 3);
+    for (const id of state.review.questionIds) {
+      assert.ok(!asked.has(id));
+      asked.add(id);
+    }
+    const swapped = JSON.parse(serializeState(state));
+    [swapped.review.questionIds[0], swapped.review.questionIds[1]] = [swapped.review.questionIds[1], swapped.review.questionIds[0]];
+    assert.equal(restoreState(JSON.stringify(swapped)), null);
+    const first = getHRQuestion(state);
+    state = answerHRQuestion(state, answerId(first));
+    assert.deepEqual(restoreState(serializeState(state)), state);
+    state = passReview(state);
+    assert.deepEqual(state.pendingResult.hrQuestionIds, state.review.questionIds);
+    assert.deepEqual(restoreState(serializeState(state)), state);
+    state = advanceCase(state);
+  }
+  assert.equal(asked.size, 9);
+});
+
+test('unversioned v2 saves retain the old Express order and finish a partially answered legacy HR review', () => {
+  let state = createState(4242, 'express', 1);
+  assert.equal(state.caseId, 'support-01-1');
+  for (let count = 0; count < 4; count++) state = advanceCase(choose(state, 'help'));
+  assert.deepEqual(state.review.questionIds, ['hr-01', 'hr-02', 'hr-03']);
+  state = answerHRQuestion(state, 'hr-01-b');
+  const oldSave = JSON.parse(serializeState(state));
+  delete oldSave.caseMix;
+  const resumed = restoreState(JSON.stringify(oldSave));
+  assert.deepEqual(resumed, state);
+  assert.equal(getHRQuestion(resumed).id, 'hr-02');
+  assert.deepEqual(advanceCase(passReview(resumed)), advanceCase(passReview(state)));
+});
+
+
+test('Express rejects a forged seen list rather than exhausting the next rank', () => {
+  const active = createState(20261217, 'express');
+  const raw = JSON.parse(serializeState(active));
+  raw.seenIds.push(...CASES.filter(({ levelId, id }) => levelId === 'support' && id !== raw.caseId).map(({ id }) => id));
+  assert.equal(restoreState(JSON.stringify(raw)), null);
 });

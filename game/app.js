@@ -1,5 +1,5 @@
 import { LEVELS, CASES, TIPS } from './content.js';
-import { createState, getLevel, getCurrentCase, getPromotionProgress, getAchievements, resolveChoice, advanceCase, serializeState, restoreState, getDebrief, getHRQuestion, answerHRQuestion } from './engine.js';
+import { CURRENT_CASE_MIX, createState, getLevel, getCurrentCase, getPromotionProgress, getAchievements, resolveChoice, advanceCase, serializeState, restoreState, getDebrief, getHRQuestion, answerHRQuestion } from './engine.js';
 import { renderOffice, renderCrew, renderHR, renderAvatar } from './scene.js';
 import { setSound, playSound } from './audio.js';
 
@@ -60,10 +60,29 @@ let toastTimeout;
 let savedSecond = -1;
 let pendingCelebrations = [];
 let requestedRestart = null;
+let requestedDeck = null;
 let continueOnDialogClose = false;
 const saves = { express: null, full: null };
 const challenge = new URLSearchParams(location.search);
-const challengeSeed = /^\d{1,10}$/.test(challenge.get('seed') || '') ? Number(challenge.get('seed')) >>> 0 : null;
+const rawSeed = /^\d{1,10}$/.test(challenge.get('seed') || '') ? Number(challenge.get('seed')) : null;
+const challengeSeed = rawSeed && rawSeed <= 0xffff_ffff ? rawSeed : null;
+const challengeMix = challenge.get('mix') === String(CURRENT_CASE_MIX) ? CURRENT_CASE_MIX : 1;
+const challengeMode = challenge.get('mode') === 'full' ? 'full' : 'express';
+
+function freshSeed() {
+  const value = globalThis.crypto?.getRandomValues(new Uint32Array(1))[0];
+  return value || ((Date.now() ^ Math.floor(Math.random() * 0x1_0000_0000)) >>> 0) || 1;
+}
+function initialRun(selectedMode) {
+  return challengeSeed !== null && selectedMode === challengeMode
+    ? createState(challengeSeed, selectedMode, challengeMix)
+    : createState(freshSeed(), selectedMode);
+}
+function dailyDeck(now = new Date()) {
+  const date = now.toISOString().slice(0, 10);
+  const seed = Number(date.replaceAll('-', '')) ^ 0x6d2b79f5;
+  return { seed, mix: CURRENT_CASE_MIX, mode: 'express', label: 'Today’s shift', date };
+}
 
 function readEnvelope(raw) {
   if (!raw) return null;
@@ -91,7 +110,7 @@ try {
   }
   mode = challenge.get('mode') === 'full' ? 'full' : challenge.get('mode') === 'express' ? 'express' : prefs.mode === 'full' ? 'full' : 'express';
 } catch { storageAvailable = false; }
-state = saves[mode]?.game || createState(challengeSeed || Date.now(), mode);
+state = saves[mode]?.game || initialRun(mode);
 elapsedMs = saves[mode]?.elapsedMs || 0;
 
 function currentElapsed() { return elapsedMs + (clockRunning ? performance.now() - clockStart : 0); }
@@ -134,6 +153,9 @@ function renderWelcome() {
   freezeClock(); view = 'welcome'; paused = false;
   const express = saves.express;
   const full = saves.full;
+  const daily = dailyDeck();
+  const showChallenge = challengeSeed !== null && Boolean(saves[challengeMode])
+    && (saves[challengeMode].game.seed !== challengeSeed || saves[challengeMode].game.caseMix !== challengeMix);
   const resumeText = data => data ? `${data.game.phase === 'gameover' ? 'FIRED' : data.game.phase === 'complete' ? 'COMPLETED' : 'SAVED'} · ${escape(LEVELS[data.game.levelIndex].shortName)} · ${number(data.game.score)} PTS` : 'AUTOSAVES IN THIS BROWSER';
   main.innerHTML = `${!storageAvailable ? '<div class="storage-note">Browser storage is unavailable. You can play for as long as this tab stays open.</div>' : ''}
     <section class="welcome-hero" aria-labelledby="intro-title">
@@ -146,8 +168,13 @@ function renderWelcome() {
       <div class="welcome-art"><div class="art-caption"><span>MEET YOUR NEW COLLEAGUES</span><span>DESK 0042 ↙</span></div>${renderCrew()}<div class="speech-sticker">“Your concern is very<br>important to our queue.”</div><div class="art-footer">A company full of characters. None of them character references.</div></div>
     </section>
     <section class="mode-picker" aria-labelledby="mode-title"><div class="mode-heading"><h2 id="mode-title">How quickly would you like to fail upwards?</h2><span>NO SIGN-UP. JUST QUESTIONABLE JUDGEMENT.</span></div>
-      <div class="mode-cards"><article class="mode-card express-mode"><div class="mode-icon">${icon('bolt')}</div><div class="mode-copy"><div class="eyebrow">THE LUNCH-BREAK TAKEOVER</div><h3>Express game <span>14 CASES</span></h3><p>Two cases. One promotion. From headset to private jet in seven wildly unearned steps.</p><small>${resumeText(express)}</small></div><button class="primary-button" data-action="start-express">${express ? 'Resume Express' : 'Play Express'} ${icon('arrow')}</button>${express ? '<button class="mode-restart" data-action="restart-express">New Express run</button>' : ''}</article>
-      <article class="mode-card full-mode"><div class="mode-icon">${icon('badge')}</div><div class="mode-copy"><div class="eyebrow">THE LONG CORPORATE CON</div><h3>Full career <span>840 CASES</span></h3><p>Earn your promotions through points, closure targets, speed combos, and spectacular non-answers.</p><small>${resumeText(full)}</small></div><button class="secondary-button" data-action="start-full">${full ? 'Resume full career' : 'Start full career'} ${icon('arrow')}</button>${full ? '<button class="mode-restart" data-action="restart-full">New full career</button>' : ''}</article></div>
+      <div class="mode-cards"><article class="mode-card express-mode"><div class="mode-icon">${icon('bolt')}</div><div class="mode-copy"><div class="eyebrow">THE LUNCH-BREAK TAKEOVER</div><h3>Express game <span>14 CASES</span></h3><p>Two cases per rank. A fresh draw each run. From headset to private jet in seven wildly unearned steps.</p><small>${resumeText(express)}</small></div><button class="primary-button" data-action="start-express">${express ? 'Resume Express' : 'Play Express'} ${icon('arrow')}</button>${express ? '<button class="mode-restart" data-action="restart-express">New Express run</button>' : ''}</article>
+      <article class="mode-card full-mode"><div class="mode-icon">${icon('badge')}</div><div class="mode-copy"><div class="eyebrow">THE LONG CORPORATE CON</div><h3>Full career <span>840 CASES</span></h3><p>Earn promotions through points, closure targets and spectacular non-answers. Cases only repeat after you exhaust a rank’s deck.</p><small>${resumeText(full)}</small></div><button class="secondary-button" data-action="start-full">${full ? 'Resume full career' : 'Start full career'} ${icon('arrow')}</button>${full ? '<button class="mode-restart" data-action="restart-full">New full career</button>' : ''}</article></div>
+    </section>
+    <section class="shift-challenges" aria-label="Special shifts">
+      <div><span class="eyebrow">DAILY CIRCULAR / <time datetime="${daily.date}">${daily.date}</time></span><h2>Today’s shift</h2><p>Everyone gets the same 14-case Express deck. New complaints every day at midnight UTC.</p></div>
+      <button class="secondary-button" data-action="daily-shift">Play today’s shift ${icon('arrow')}</button>
+      ${showChallenge ? `<div><span class="eyebrow">INCOMING INVITATION</span><h2>A friend sent you a shift</h2><p>Play their exact deck instead of reopening your regular ${modeName(challengeMode)} save.</p></div><button class="secondary-button" data-action="shared-shift">Play shared shift ${icon('arrow')}</button>` : ''}
     </section>
     <div class="company-ticker"><strong>HR CIRCULAR / 0042</strong><p>Empathy is a fireable offence. The employee handbook has declined to elaborate.</p><button data-action="handbook">Read the rules ${icon('arrow')}</button></div>
     <section class="how-it-works" aria-label="How to play"><div><span>01</span><h3>They send a problem.</h3><p>Missing parcels. Phantom refunds. A toaster that is legally a hedge.</p></div><div><span>02</span><h3>You send an excuse.</h3><p>Pick a reply. The more ridiculous it is, the more management loves it.</p></div><div><span>03</span><h3>You get the corner office.</h3><p>Unless HR detects empathy. Then you get a cardboard box.</p></div></section>`;
@@ -218,7 +245,7 @@ function renderReview() {
 }
 function renderTerminal() {
   const fired = state.phase === 'gameover';
-  return `<section class="terminal-report ${fired ? 'fired-report' : 'victory-report'}" aria-labelledby="terminal-title"><div class="terminal-art">${fired ? renderHR() : renderOffice(6, 'laugh')}</div><div class="terminal-copy"><div class="eyebrow">${fired ? 'HR FILE / EMPLOYMENT CLOSED' : 'BOARD RESOLUTION / GLOBAL TAKEOVER'}</div><h2 id="terminal-title" tabindex="-1">${fired ? 'Fired.<br><em>For empathy.</em>' : 'CEO.<br><em>Of not our problem.</em>'}</h2><p class="terminal-lead">${fired ? 'You showed an interest in the customer receiving what they paid for. We simply cannot have that here.' : 'From Flipkart support to Walmart CEO. Your executive chair turns 360°. You can finally turn your back on everyone.'}</p><div class="terminal-stamp">${fired ? 'GAME OVER' : 'EXPRESS CAREER COMPLETE'}</div></div><div class="termination-letter"><span>OFFICIAL ${fired ? 'TERMINATION' : 'APPOINTMENT'} LETTER</span><p>${fired ? 'Dear Employee 0042,\n\nYour position has been made redundant by your conscience. Please return your headset, access card, and any remaining concern for human beings. Your exit interview has already been marked resolved.\n\nWarm regards (a template),\nHR' : 'Dear Chief Executive,\n\nThe board congratulates you on your extraordinary ability to turn customer distress into upward mobility. Please accept this global corporation. It was cheaper than processing the refunds.\n\nEntirely self-satisfied regards,\nThe Board'}</p></div>${renderReportStats()}<div class="terminal-actions"><button class="primary-button" data-action="share">${icon('share')} ${fired ? 'Share my termination' : 'Show off my promotion'}</button><button class="secondary-button" data-action="new-run">${fired ? 'Apply again. Learn nothing.' : 'Another hostile takeover'} ${icon('arrow')}</button><button class="text-button" data-action="home">Choose another mode</button>${!fired ? '<button class="text-button" data-action="laugh">MUAHAHA. (Tap to laugh.)</button>' : ''}</div><p class="terminal-footnote">${fired ? `${escape(getLevel(state).name)} · ${number(state.helped)} customers helped · ${state.reviewOutcome?.empathyCount || 0} empathetic HR answer${state.reviewOutcome?.empathyCount === 1 ? '' : 's'}` : 'Seven ranks. Fourteen cases. An entirely fictional corporate catastrophe.'}</p></section>`;
+  return `<section class="terminal-report ${fired ? 'fired-report' : 'victory-report'}" aria-labelledby="terminal-title"><div class="terminal-art">${fired ? renderHR() : renderOffice(6, 'laugh')}</div><div class="terminal-copy"><div class="eyebrow">${fired ? 'HR FILE / EMPLOYMENT CLOSED' : 'BOARD RESOLUTION / GLOBAL TAKEOVER'}</div><h2 id="terminal-title" tabindex="-1">${fired ? 'Fired.<br><em>For empathy.</em>' : 'CEO.<br><em>Of not our problem.</em>'}</h2><p class="terminal-lead">${fired ? 'You showed an interest in the customer receiving what they paid for. We simply cannot have that here.' : 'From Flipkart support to Walmart CEO. Your executive chair turns 360°. You can finally turn your back on everyone.'}</p><div class="terminal-stamp">${fired ? 'GAME OVER' : 'EXPRESS CAREER COMPLETE'}</div></div><div class="termination-letter"><span>OFFICIAL ${fired ? 'TERMINATION' : 'APPOINTMENT'} LETTER</span><p>${fired ? 'Dear Employee 0042,\n\nYour position has been made redundant by your conscience. Please return your headset, access card, and any remaining concern for human beings. Your exit interview has already been marked resolved.\n\nWarm regards (a template),\nHR' : 'Dear Chief Executive,\n\nThe board congratulates you on your extraordinary ability to turn customer distress into upward mobility. Please accept this global corporation. It was cheaper than processing the refunds.\n\nEntirely self-satisfied regards,\nThe Board'}</p></div>${renderReportStats()}<div class="terminal-actions"><button class="primary-button" data-action="share">${icon('share')} ${fired ? 'Share my termination' : 'Show off my promotion'}</button><button class="secondary-button" data-action="new-run">${fired ? 'Apply again with new cases' : 'New Express deck'} ${icon('arrow')}</button><button class="text-button" data-action="home">Choose another mode</button>${!fired ? '<button class="text-button" data-action="laugh">MUAHAHA. (Tap to laugh.)</button>' : ''}</div><p class="terminal-footnote">${fired ? `${escape(getLevel(state).name)} · ${number(state.helped)} customers helped · ${state.reviewOutcome?.empathyCount || 0} empathetic HR answer${state.reviewOutcome?.empathyCount === 1 ? '' : 's'}` : 'Seven ranks. Fourteen cases. An entirely fictional corporate catastrophe.'}</p></section>`;
 }
 function renderReportStats() {
   return `<div class="report-stats"><div><strong>${number(state.score)}</strong><span>APPROVAL POINTS</span></div><div><strong>${number(state.closed)}</strong><span>CASES CLOSED</span></div><div><strong>${number(state.bestStreak)}</strong><span>BEST STREAK</span></div><div><strong>${state.levelIndex + 1}<small>/7</small></strong><span>CAREER RANK</span></div></div>`;
@@ -254,7 +281,7 @@ function updateTimer() {
 function start(selectedMode = mode) {
   freezeClock();
   mode = selectedMode;
-  state = saves[mode]?.game || createState(challengeSeed || Date.now(), mode);
+  state = saves[mode]?.game || initialRun(mode);
   elapsedMs = saves[mode]?.elapsedMs || 0;
   paused = false; pendingCelebrations = []; savedSecond = -1;
   setSound(sound); playSound('notification');
@@ -356,12 +383,21 @@ function home() {
 }
 function resetModal(selectedMode = mode) {
   requestedRestart = selectedMode;
+  requestedDeck = null;
   openModal('A fresh badge. The same bad instincts.', `NEW ${modeName(selectedMode).toUpperCase()} RUN`, `<p>This replaces your <strong>${modeName(selectedMode)}</strong> save with a new run from customer care. Your ${selectedMode === 'express' ? 'Full Career' : 'Express'} save stays exactly where you left it.</p><div class="dialog-actions"><button class="secondary-button" data-action="close-modal">Keep my current run</button><button class="primary-button" data-action="confirm-reset">Clock in from scratch ${icon('arrow')}</button></div>`);
 }
-function freshRun(selectedMode = mode) {
+function openDeck(deck) {
+  const existing = saves[deck.mode]?.game;
+  if (existing?.seed === deck.seed && existing.caseMix === deck.mix
+    && !['gameover', 'complete'].includes(existing.phase)) return start(deck.mode);
+  if (!existing || ['gameover', 'complete'].includes(existing.phase)) return freshRun(deck.mode, deck);
+  requestedDeck = deck;
+  openModal(escape(deck.label), 'ENTER A DIFFERENT SHIFT', `<p>Playing this deck will replace the current <strong>${modeName(deck.mode)}</strong> save. Your other mode stays saved. Continue?</p><div class="dialog-actions"><button class="secondary-button" data-action="close-modal">Keep my current run</button><button class="primary-button" data-action="confirm-deck">Replace this save and play ${icon('arrow')}</button></div>`);
+}
+function freshRun(selectedMode = mode, deck = null) {
   continueOnDialogClose = false;
   freezeClock(); mode = selectedMode;
-  saves[mode] = { game: createState(challengeSeed || Date.now(), mode), elapsedMs: 0, sound };
+  saves[mode] = { game: createState(deck?.seed || freshSeed(), mode, deck?.mix), elapsedMs: 0, sound };
   if (dialog.open) dialog.close();
   start(mode); toast('New badge. Same questionable employer.');
 }
@@ -371,7 +407,8 @@ function aboutModal() {
 function shareUrl() {
   const url = new URL('https://avoidflipkart.com/game/');
   url.searchParams.set('mode', state.mode);
-  if (state.mode === 'express') url.searchParams.set('seed', state.seed);
+  url.searchParams.set('seed', state.seed);
+  if (state.caseMix === CURRENT_CASE_MIX) url.searchParams.set('mix', CURRENT_CASE_MIX);
   return url.toString();
 }
 function shareText() {
@@ -383,7 +420,7 @@ function shareText() {
 function shareModal() {
   const tweet = new URL('https://twitter.com/intent/tweet');
   tweet.searchParams.set('text', shareText()); tweet.searchParams.set('url', shareUrl());
-  openModal(state.phase === 'gameover' ? 'Please circulate your termination.' : 'Make this someone else’s problem.', 'CHALLENGE A FRIEND', `<div class="share-preview"><span>CLOSED. / ${modeName(state.mode).toUpperCase()}</span><h3>${state.phase === 'gameover' ? 'FIRED FOR<br>EMPATHY.' : state.won ? 'PROMOTED FOR<br>NOTHING.' : 'YOUR CAREER.<br>THEIR PROBLEM.'}</h3><p>${number(state.score)} PTS · ${number(state.closed)} CASES CLOSED</p><small>avoidflipkart.com/game</small></div><p>${escape(shareText())}</p><div class="share-actions"><a class="primary-button" href="${escape(tweet.href)}" target="_blank" rel="noopener noreferrer">Post on X ${icon('arrow')}</a><button class="secondary-button" data-action="share-native">${icon('share')} Share…</button><button class="secondary-button" data-action="copy-share">Copy challenge</button><button class="secondary-button" data-action="download-card">${icon('download')} Save result image</button></div><p class="fine-print">${state.mode === 'express' ? 'Your friend gets the same curated cases. Reply choices are shuffled. Your score stays yours.' : 'Invite a friend into the full career. Their progress starts in their own browser.'}</p>`);
+  openModal(state.phase === 'gameover' ? 'Please circulate your termination.' : 'Make this someone else’s problem.', 'CHALLENGE A FRIEND', `<div class="share-preview"><span>CLOSED. / ${modeName(state.mode).toUpperCase()}</span><h3>${state.phase === 'gameover' ? 'FIRED FOR<br>EMPATHY.' : state.won ? 'PROMOTED FOR<br>NOTHING.' : 'YOUR CAREER.<br>THEIR PROBLEM.'}</h3><p>${number(state.score)} PTS · ${number(state.closed)} CASES CLOSED</p><small>avoidflipkart.com/game</small></div><p>${escape(shareText())}</p><div class="share-actions"><a class="primary-button" href="${escape(tweet.href)}" target="_blank" rel="noopener noreferrer">Post on X ${icon('arrow')}</a><button class="secondary-button" data-action="share-native">${icon('share')} Share…</button><button class="secondary-button" data-action="copy-share">Copy challenge</button><button class="secondary-button" data-action="download-card">${icon('download')} Save result image</button></div><p class="fine-print">Your friend gets the same starting deck. Your answers, score and progress stay yours.</p>`);
 }
 async function copyShare() {
   const text = `${shareText()}\n${shareUrl()}`;
@@ -486,6 +523,9 @@ const actions = {
   pause: togglePause, sound: toggleSound, laugh, reset: () => resetModal(mode),
   'close-modal': () => dialog.close(), 'continue-celebrations': continueCelebrations,
   'confirm-reset': () => freshRun(requestedRestart || mode), 'new-run': () => freshRun(mode),
+  'daily-shift': () => openDeck(dailyDeck()),
+  'shared-shift': () => challengeSeed !== null && openDeck({ seed: challengeSeed, mix: challengeMix, mode: challengeMode, label: 'A friend sent you a shift' }),
+  'confirm-deck': () => requestedDeck && freshRun(requestedDeck.mode, requestedDeck),
   share: shareModal, 'copy-share': copyShare, 'share-native': nativeShare, 'download-card': downloadCard,
 };
 document.addEventListener('click', event => {

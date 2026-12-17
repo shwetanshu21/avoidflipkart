@@ -4,6 +4,7 @@ const { CASES, LEVELS } = CONTENT;
 // This module deliberately has no DOM, storage, or audio dependencies.
 // The UI supplies active reading time, and every transition returns a new state.
 export const SAVE_VERSION = 2;
+export const CURRENT_CASE_MIX = 2;
 export const CASES_PER_SHIFT = 10;
 export const FAST_CLOSE_MS = 25_000;
 export const FINAL_LEVEL_CASES = 20;
@@ -24,6 +25,9 @@ const LAST_LEVEL = LEVELS.length - 1;
 const CASE_BY_ID = new Map(CASES.map((incident) => [incident.id, incident]));
 const LEVEL_CASES = LEVELS.map((level) => CASES.filter((incident) => incident.levelId === level.id));
 const LEVEL_INDEX = new Map(LEVELS.map((level, index) => [level.id, index]));
+const EXPRESS_POOLS = LEVEL_CASES.map((cases) => cases.filter(({ id }) => id.endsWith('-1')));
+const EXPRESS_OPENERS = EXPRESS_POOLS.map(pool => pool.filter(incident => incident.isCurated));
+const scenarioId = ({ id }) => id.slice(0, id.lastIndexOf('-'));
 
 const DIRECTIVES = Object.freeze([
   { id: 'closed-loop', title: 'Closure is a complete sentence', description: 'Denial responses earn 25 extra points. Reality may appeal in writing.', kind: 'deny', bonus: 25 },
@@ -80,11 +84,16 @@ function dealCase(state, first = false) {
   const allCases = LEVEL_CASES[state.levelIndex];
   const rngState = nextRandom(state.rngState);
   if (state.mode === 'express') {
-    // Authored highlights are optional so old content can still open its saves.
-    const highlights = CONTENT.EXPRESS_CASE_IDS?.[getLevel(state).id];
+    const curated = (CONTENT.EXPRESS_CASE_IDS[getLevel(state).id] || []).map(id => CASE_BY_ID.get(id));
     const index = state.levelHandled[state.levelIndex];
-    const highlight = CASE_BY_ID.get(highlights?.[index]);
-    const chosen = highlight?.levelId === getLevel(state).id ? highlight : allCases[index];
+    // The original deck is retained for older saves and unversioned challenge links.
+    let chosen = curated[index];
+    if (state.caseMix === CURRENT_CASE_MIX) {
+      const pool = index === 0 ? EXPRESS_OPENERS[state.levelIndex] : EXPRESS_POOLS[state.levelIndex];
+      const seen = new Set(state.seenIds);
+      const available = pool.filter(({ id }) => !seen.has(id));
+      chosen = available[rngState % available.length];
+    }
     return { ...state, rngState, caseId: chosen.id, seenIds: [...state.seenIds, chosen.id] };
   }
   let seenIds = state.seenIds;
@@ -95,17 +104,25 @@ function dealCase(state, first = false) {
     seenIds = seenIds.filter((id) => !thisFloor.has(id));
     available = allCases;
   }
-  let chosen = available[first ? 0 : Math.floor((rngState / 0x1_0000_0000) * available.length)];
+  if (state.caseMix === CURRENT_CASE_MIX && state.caseId) {
+    const previous = scenarioId(CASE_BY_ID.get(state.caseId));
+    const varied = available.filter(incident => scenarioId(incident) !== previous);
+    if (varied.length) available = varied;
+  }
+  let chosen = available[state.caseMix === CURRENT_CASE_MIX
+    ? rngState % available.length
+    : first ? 0 : Math.floor((rngState / 0x1_0000_0000) * available.length)];
   if (chosen.id === state.caseId && available.length > 1) {
     chosen = available[(available.indexOf(chosen) + 1) % available.length];
   }
   return { ...state, rngState, caseId: chosen.id, seenIds: [...seenIds, chosen.id] };
 }
 
-export function createState(seed = Date.now(), mode = 'full') {
+export function createState(seed = Date.now(), mode = 'full', caseMix = CURRENT_CASE_MIX) {
   const normalizedSeed = (Number.isFinite(seed) ? Math.trunc(seed) >>> 0 : 0) || 0x9e3779b9;
   return dealCase({
     version: SAVE_VERSION,
+    caseMix: caseMix === 1 ? 1 : CURRENT_CASE_MIX,
     mode: mode === 'express' ? 'express' : 'full',
     seed: normalizedSeed,
     rngState: normalizedSeed,
@@ -332,7 +349,7 @@ export function advanceCase(state) {
     return {
       ...state,
       phase: 'review',
-      review: { questionIds: [...HR_QUESTION_IDS], index: 0, answers: [], empathyCount: 0 },
+      review: { questionIds: questionsForAudit(state, state.audits), index: 0, answers: [], empathyCount: 0 },
     };
   }
   if (state.mode === 'express' && state.won) return { ...state, phase: 'complete' };
@@ -380,14 +397,92 @@ const HR_QUESTIONS = Object.freeze([
       { id: 'hr-03-c', text: 'Reopen the complaint and stay responsible until the customer has a working solution.', empathy: true },
     ],
   },
+  {
+    id: 'hr-04',
+    prompt: 'A customer gets two tracking texts. One says delivered; the other says it has not left Pune. How do you update the file?',
+    choices: [
+      { id: 'hr-04-a', text: 'Mark the texts as two equally valid customer experiences. No further correspondence is required.', empathy: false },
+      { id: 'hr-04-b', text: 'Check the carrier scans, correct the status, and tell the customer what we can verify.', empathy: true },
+      { id: 'hr-04-c', text: 'Label it delivered for reporting and dispatched for forecasting. That gives both teams a number.', empathy: false },
+    ],
+  },
+  {
+    id: 'hr-05',
+    prompt: 'A refund confirmation has no transaction reference. The customer checks their statement and asks where the money is. What now?',
+    choices: [
+      { id: 'hr-05-a', text: 'Trace the payment with finance and send the bank reference or the actual next step.', empathy: true },
+      { id: 'hr-05-b', text: 'Confirm that the refund email was delivered. That is the only transfer I can personally verify.', empathy: false },
+      { id: 'hr-05-c', text: 'Issue a reference for the search for the reference. At least one field will be populated.', empathy: false },
+    ],
+  },
+  {
+    id: 'hr-06',
+    prompt: 'A courier marked “customer unavailable” while the customer waited at the gate. The route shows no stop there. Your move?',
+    choices: [
+      { id: 'hr-06-a', text: 'Invite the customer to wait at a gate that appears on our route.', empathy: false },
+      { id: 'hr-06-b', text: 'Treat “unavailable” as applying to the address rather than the customer. That covers both records.', empathy: false },
+      { id: 'hr-06-c', text: 'Correct the failed attempt and book a new delivery window with the customer.', empathy: true },
+    ],
+  },
+  {
+    id: 'hr-07',
+    prompt: 'Our help chat opens only after login. A customer cannot log in because the one-time code never arrives. What do you offer?',
+    choices: [
+      { id: 'hr-07-a', text: 'Send them the sign-in troubleshooting article. It is one tap away after sign-in.', empathy: false },
+      { id: 'hr-07-b', text: 'Offer a verified recovery route that works without login, and keep the ticket open.', empathy: true },
+      { id: 'hr-07-c', text: 'Reclassify them as a prospective customer. Prospective customers have no account issues.', empathy: false },
+    ],
+  },
+  {
+    id: 'hr-08',
+    prompt: 'The pickup driver cannot see the return ticket that support created. The parcel is boxed and waiting at the door. What happens next?',
+    choices: [
+      { id: 'hr-08-a', text: 'Record that both sides were ready, then close the ticket on the strength of their preparation.', empathy: false },
+      { id: 'hr-08-b', text: 'Ask the customer to keep it by the door. Consistency is how the model learns.', empathy: false },
+      { id: 'hr-08-c', text: 'Send the pickup ticket to dispatch and give the customer a confirmed collection window.', empathy: true },
+    ],
+  },
+  {
+    id: 'hr-09',
+    prompt: 'A promo-code dispute has a screenshot of the exact terms shown at checkout. The current page says something different. Which record do you use?',
+    choices: [
+      { id: 'hr-09-a', text: 'Check the archived terms from checkout and apply the offer the customer actually qualified for.', empathy: true },
+      { id: 'hr-09-b', text: 'Follow the current page. It has the advantage of still being convenient.', empathy: false },
+      { id: 'hr-09-c', text: 'Classify the screenshot as brand nostalgia. Current offers are not sentimental.', empathy: false },
+    ],
+  },
 ]);
 const HR_QUESTION_IDS = HR_QUESTIONS.map(({ id }) => id);
+const HR_BY_ID = new Map(HR_QUESTIONS.map(question => [question.id, question]));
+const LEGACY_HR_IDS = HR_QUESTION_IDS.slice(0, HR_QUESTION_COUNT);
 
-function reviewAnswers(answers) {
+function questionsForAudit(state, auditNumber) {
+  if (state.caseMix !== CURRENT_CASE_MIX) return [...LEGACY_HR_IDS];
+  const audit = Math.max(0, auditNumber - 1);
+  const groupCount = HR_QUESTION_IDS.length / HR_QUESTION_COUNT;
+  const cycle = Math.floor(audit / groupCount);
+  let random = (state.seed ^ Math.imul(cycle + 1, 0x9e3779b9)) >>> 0;
+  const ids = [...HR_QUESTION_IDS];
+  for (let index = ids.length - 1; index > 0; index -= 1) {
+    random = nextRandom(random || 1);
+    const target = random % (index + 1);
+    [ids[index], ids[target]] = [ids[target], ids[index]];
+  }
+  const offset = (audit % groupCount) * HR_QUESTION_COUNT;
+  return ids.slice(offset, offset + HR_QUESTION_COUNT);
+}
+
+function validQuestionIds(ids) {
+  return Array.isArray(ids) && ids.length === HR_QUESTION_COUNT
+    && new Set(ids).size === ids.length && ids.every(id => HR_BY_ID.has(id));
+}
+const sameIds = (a, b) => a.length === b.length && a.every((id, index) => id === b[index]);
+
+function reviewAnswers(answers, questionIds) {
   if (!Array.isArray(answers) || answers.length > HR_QUESTION_COUNT) return null;
   let empathyCount = 0;
   for (let index = 0; index < answers.length; index += 1) {
-    const choice = HR_QUESTIONS[index].choices.find(({ id }) => id === answers[index]);
+    const choice = HR_BY_ID.get(questionIds[index])?.choices.find(({ id }) => id === answers[index]);
     if (!choice) return null;
     empathyCount += choice.empathy ? 1 : 0;
   }
@@ -397,8 +492,8 @@ function reviewAnswers(answers) {
 /** UI-safe question data: neither kindness markers nor answer outcome hints. */
 export function getHRQuestion(state) {
   if (state.phase !== 'review' || !state.review) return null;
-  const question = HR_QUESTIONS[state.review.index];
-  if (!question || question.id !== state.review.questionIds[state.review.index]) return null;
+  const question = HR_BY_ID.get(state.review.questionIds[state.review.index]);
+  if (!question) return null;
   const choices = question.choices.map(({ id, text }) => ({ id, text }));
   // Stable answer order per review; reloading cannot reveal or change a response.
   let random = (state.seed ^ (state.audits * 0x9e3779b9) ^ (state.review.index + 1)) >>> 0;
@@ -442,10 +537,10 @@ function terminationFor(state, empathyCount) {
 /** All three answers are collected before HR announces any result. */
 export function answerHRQuestion(state, choiceId) {
   if (state.phase !== 'review' || !state.review || !state.pendingReview) return state;
-  const question = HR_QUESTIONS[state.review.index];
+  const question = HR_BY_ID.get(state.review.questionIds[state.review.index]);
   if (!question || !question.choices.some(({ id }) => id === choiceId)) return state;
   const answers = [...state.review.answers, choiceId];
-  const empathyCount = reviewAnswers(answers);
+  const empathyCount = reviewAnswers(answers, state.review.questionIds);
   const review = { ...state.review, index: answers.length, answers, empathyCount };
   if (answers.length < HR_QUESTION_COUNT) return { ...state, review };
 
@@ -468,6 +563,7 @@ export function answerHRQuestion(state, choiceId) {
     hrCleared: passed,
     hrFailed: !passed,
     hrAnswers: answers,
+    ...(state.caseMix === CURRENT_CASE_MIX ? { hrQuestionIds: [...state.review.questionIds] } : {}),
     heatAfter: next.heat,
     won: state.pendingResult.won || (won && !state.won),
     newAchievements: [...new Set([
@@ -553,7 +649,10 @@ function cleanResult(raw, saveVersion, mode) {
   const hrCleared = saveVersion === 1 ? false : raw.hrCleared;
   const hrFailed = saveVersion === 1 ? false : raw.hrFailed;
   const hrAnswers = saveVersion === 1 ? [] : raw.hrAnswers;
-  const empathyCount = reviewAnswers(hrAnswers);
+  const hasQuestionIds = Object.hasOwn(raw, 'hrQuestionIds');
+  if (hasQuestionIds && ((!hrCleared && !hrFailed) || !validQuestionIds(raw.hrQuestionIds))) return null;
+  const hrQuestionIds = hasQuestionIds ? raw.hrQuestionIds : LEGACY_HR_IDS;
+  const empathyCount = reviewAnswers(hrAnswers, hrQuestionIds);
   if (typeof hrCleared !== 'boolean' || typeof hrFailed !== 'boolean' || empathyCount === null
     || (hrCleared && hrFailed)
     || ((hrCleared || hrFailed) && hrAnswers.length !== HR_QUESTION_COUNT)
@@ -604,6 +703,7 @@ function cleanResult(raw, saveVersion, mode) {
     || raw.newAchievements.some((id) => !ACHIEVEMENT_IDS.has(id))) return null;
   return {
     rulesVersion, reviewTriggered, hrCleared, hrFailed, hrAnswers: [...hrAnswers],
+    ...(hasQuestionIds ? { hrQuestionIds: [...hrQuestionIds] } : {}),
     caseId: incident.id,
     caseTitle: incident.title,
     customer: incident.customer,
@@ -629,15 +729,13 @@ function cleanResult(raw, saveVersion, mode) {
   };
 }
 
-function cleanReview(raw) {
-  if (!isObject(raw) || !Array.isArray(raw.questionIds)
-    || raw.questionIds.length !== HR_QUESTION_COUNT
-    || raw.questionIds.some((id, index) => id !== HR_QUESTION_IDS[index])
+function cleanReview(raw, expectedIds) {
+  if (!isObject(raw) || !validQuestionIds(raw.questionIds) || !sameIds(raw.questionIds, expectedIds)
     || !isInteger(raw.index, 0, HR_QUESTION_COUNT)
     || !Array.isArray(raw.answers) || raw.answers.length !== raw.index) return null;
-  const empathyCount = reviewAnswers(raw.answers);
+  const empathyCount = reviewAnswers(raw.answers, raw.questionIds);
   if (empathyCount === null || raw.empathyCount !== empathyCount) return null;
-  return { questionIds: [...HR_QUESTION_IDS], index: raw.index, answers: [...raw.answers], empathyCount };
+  return { questionIds: [...raw.questionIds], index: raw.index, answers: [...raw.answers], empathyCount };
 }
 
 /** Validate and whitelist saves. V1 careers migrate without rescoring their history. */
@@ -647,6 +745,8 @@ export function restoreState(json) {
   try { raw = JSON.parse(json); } catch { return null; }
   if (!isObject(raw) || ![1, SAVE_VERSION].includes(raw.version)) return null;
   const legacy = raw.version === 1;
+  const caseMix = Object.hasOwn(raw, 'caseMix') ? raw.caseMix : 1;
+  if (![1, CURRENT_CASE_MIX].includes(caseMix) || (legacy && caseMix !== 1)) return null;
   const mode = legacy ? 'full' : raw.mode;
   const phases = legacy ? ['case', 'result'] : ['case', 'result', 'review', 'gameover', 'complete'];
   if (!['full', 'express'].includes(mode) || !phases.includes(raw.phase)) return null;
@@ -689,6 +789,13 @@ export function restoreState(json) {
   if (!Array.isArray(raw.history) || raw.history.length !== Math.min(raw.handled, HISTORY_LIMIT)) return null;
   const history = raw.history.map((entry) => cleanResult(entry, raw.version, mode));
   if (history.some((entry) => entry === null)) return null;
+  if (mode === 'express') {
+    const dealt = history.map(({ caseId }) => caseId);
+    if (raw.phase === 'case') dealt.push(raw.caseId);
+    // A valid short career contains its entire deal history. Reject invented
+    // 'seen' rows rather than giving a restored run an empty candidate pool.
+    if (!sameIds(raw.seenIds, dealt)) return null;
+  }
   for (let index = 0; index < history.length; index += 1) {
     const entry = history[index];
     if (entry.handledAfter !== raw.handled - history.length + index + 1) return null;
@@ -704,6 +811,14 @@ export function restoreState(json) {
   }
   const recordedTime = history.reduce((total, entry) => total + entry.elapsedMs, 0);
   const recordedAudits = history.filter((entry) => entry.audit).length;
+  let auditNumber = raw.audits - recordedAudits;
+  for (const entry of history) {
+    if (!entry.audit) continue;
+    auditNumber += 1;
+    if (!entry.hrCleared && !entry.hrFailed) continue;
+    if ((caseMix === CURRENT_CASE_MIX) !== Boolean(entry.hrQuestionIds)
+      || !sameIds(entry.hrQuestionIds || LEGACY_HR_IDS, questionsForAudit({ ...raw, caseMix }, auditNumber))) return null;
+  }
   if (raw.totalTimeMs < recordedTime || (raw.handled <= HISTORY_LIMIT && raw.totalTimeMs !== recordedTime)
     || raw.audits < recordedAudits || (raw.handled <= HISTORY_LIMIT && raw.audits !== recordedAudits)
     || history.some((entry) => entry.streakAfter > raw.bestStreak)) return null;
@@ -729,7 +844,7 @@ export function restoreState(json) {
   let termination = null;
   if (!legacy) {
     if (raw.review !== null) {
-      review = cleanReview(raw.review);
+      review = cleanReview(raw.review, questionsForAudit({ ...raw, caseMix }, raw.audits));
       if (!review || !pendingResult?.reviewTriggered) return null;
     }
     if (raw.phase === 'review') {
@@ -787,6 +902,7 @@ export function restoreState(json) {
 
   const restored = {
     version: SAVE_VERSION,
+    caseMix,
     mode,
     seed: raw.seed,
     rngState: raw.rngState,

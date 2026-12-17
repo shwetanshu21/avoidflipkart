@@ -5,7 +5,9 @@ Each level has 20 original situations, each with six separately written developm
 
 ## Express career
 
-`EXPRESS_CASE_IDS` in `content.js` selects exactly two conversations per level, for a complete 14-case career. These use 56 individually written replies. An additional curated conversation—the imaginary basement and pincode—appears in the full case library.
+New runs draw two distinct situations per level by seed, for a complete 14-case career. The first case at each rank comes from the curated conversation pool and the second can be any other opening in that rank. The daily shift gives every player the same Express seed until midnight UTC. The separately seeded HR bank supplies three questions per review from nine fictional dilemmas.
+
+`EXPRESS_CASE_IDS` retains the original Express deck below so old saves and unversioned challenge URLs still work. Those 14 originals, another reference conversation and seven new bespoke openings make up 22 individually written first contacts.
 
 | Level | First conversation | Second conversation |
 | --- | --- | --- |
@@ -37,4 +39,4 @@ All customers, incidents, internal documents and policies are fictional. The cas
 
 ## Verification
 
-Run `node --test game/content.test.js`. Tests check counts, stable IDs, six distinct developments per situation, unique evidence, the four choice kinds, shuffled answer positions, correct incentive directions, 14 curated Express cases, 56 unique Express replies, required conversation metadata, readable length limits and the absence of pre-answer scoring hints.
+Run `node --test game/content.test.js`. Tests check counts, stable IDs, six distinct developments per situation, unique evidence, the four choice kinds, shuffled answer positions, correct incentive directions, 14 original Express cases, 56 unique original Express replies, required conversation metadata, readable length limits and the absence of pre-answer scoring hints.

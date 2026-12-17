@@ -165,5 +165,6 @@ test('reference-inspired scenarios contain distinct developments and specific In
     assert.ok(text.includes(term), `Missing scenario detail: ${term}`);
   }
   assert.doesNotMatch(text, /Form 27B\/6|drawing of a spider|seven-legged mouse|750 fully|750-case/iu);
-  assert.equal(CASES.filter(item => item.isCurated).length, 15);
+  assert.equal(CASES.filter(item => item.isCurated).length, 22);
+  for (const level of LEVELS) assert.ok(casesFor(level.id).filter(item => item.isCurated).length >= 3);
 });

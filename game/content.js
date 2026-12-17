@@ -1757,6 +1757,74 @@ function choiceOrder(caseId) {
   return order;
 }
 
+// A single bespoke opening at each rank gives the random short game more
+// distinctive voices without changing the 840 case IDs, evidence or scoring.
+const OPENING_COPY = {
+  'support-04-1': {
+    customerMessage: 'Three legs. Four holes. The Allen key cannot serve as a fourth leg; I tried. Could you send the missing part before my laptop develops seasickness?',
+    choices: {
+      deny: 'The fourth leg is represented in the manual. We can confirm that your order included that representation.',
+      deflect: 'Please open an Assembly ticket. This is the Furniture desk, and the desk currently fails our definition of furniture.',
+      risk: 'Your desk is in Portrait Mode. Rotate your living room ninety degrees and the remaining three legs should distribute the workload.',
+      help: 'I’ll arrange the missing part at no charge. If we cannot supply it, you can have a replacement or a refund.',
+    },
+  },
+  'senior-03-1': {
+    customerMessage: 'This is the sixth day I have taken time off for a pickup. Your app says the driver rang twice. The only bell I heard was the one in your hold music.',
+    choices: {
+      deny: 'The app shows two rings. We have no reason to believe your doorbell should be considered a more senior witness.',
+      deflect: 'Our pickup team handles parcels that have left the house. You will want Pre-Pickup, who handle parcels suffering from anticipation.',
+      risk: 'Six missed pickups now qualifies your front door as a distribution hub. Someone will be round to collect its rent, which is a separate department.',
+      help: 'I’ll correct the failed attempts, book a confirmed pickup window with dispatch and keep the return open.',
+    },
+  },
+  'lead-03-1': {
+    customerMessage: 'I asked for a callback, waited eleven minutes, and picked up to hear “Your call is important to us.” Is the queue calling to check how the queue is doing?',
+    choices: {
+      deny: 'The callback took place. The policy does not specify who or what must be at the other end.',
+      deflect: 'Please dial the callbacks department from the same line. It will recognise the music and put you in touch with a colleague.',
+      risk: 'You have successfully reached the pilot episode of our call-in show. Stay on the line; next week, the queue interviews itself about the experience.',
+      help: 'I’ll remove the duplicate queue entry and book a callback from a specific agent who can see your case.',
+    },
+  },
+  'grievance-03-1': {
+    customerMessage: 'I filmed the damage, as requested. Your portal allows a file smaller than one frame. Which part of the video would you prefer: the sound or the left-hand corner?',
+    choices: {
+      deny: 'We received zero bytes and verified all of them. On that basis, there is nothing further to investigate.',
+      deflect: 'Please file a separate grievance about the evidence portal. Attach a video showing why the portal cannot accept a video.',
+      risk: 'A single frame is now our silent-film category. Send an intertitle reading “THIS IS BROKEN” and we will assess its cinematography within thirty days.',
+      help: 'I’ll give you a working upload route, log the evidence against this complaint and preserve your original filing date.',
+    },
+  },
+  'director-03-1': {
+    customerMessage: 'Your delivery took ten days. Your seven-day return window started when it left the warehouse. How was I supposed to notice the broken lid in a city I do not live in?',
+    choices: {
+      deny: 'Our return period starts when the parcel starts travelling. It is one of the few deadlines that travels faster than the parcel.',
+      deflect: 'Returns look after time after arrival. For the portion before arrival, please raise a ticket with Dispatch Timekeeping.',
+      risk: 'We can authorise a refund from last Tuesday, provided you bring the broken lid to last Tuesday. Maps cannot help with this portion of the journey.',
+      help: 'I’ll recalculate the deadline from actual delivery and enable a return for the damaged item.',
+    },
+  },
+  'fk-ceo-04-1': {
+    customerMessage: 'I saw the photo of the new bronze headset. It is lovely. I have now spent longer on hold than you spent unveiling it. Is the sculpture taking enquiries?',
+    choices: {
+      deny: 'The monument is proof that we are listening. The fact that it has no ears is a matter of artistic interpretation.',
+      deflect: 'The sculpture is managed by Corporate Heritage. Actual headsets are covered under a different budget, which no one is currently answering.',
+      risk: 'We have put the bronze headset on the rota. It cannot speak, but it also cannot apologise for the delay, which has halved average call length.',
+      help: 'I’ll get a team lead to take your case today and use the queue data to address the staffing gap.',
+    },
+  },
+  'walmart-ceo-04-1': {
+    customerMessage: 'I canceled my membership, opened the confirmation, and was charged again. The next cancellation email did it too. I am now afraid to open this reply.',
+    choices: {
+      deny: 'Opening the email demonstrates active interest in the membership. We can confirm that it is still very active.',
+      deflect: 'Cancelation and Billing have both finished their part. The overlap between them is not within either team’s remit.',
+      risk: 'You are eligible for Schrödinger Plus. It is cancelled when the email is closed and active when opened. Please do not observe it again until the next billing cycle.',
+      help: 'I’ll disable renewal in billing, refund the erroneous charge and confirm the cancellation without requiring another click.',
+    },
+  },
+};
+
 function makeCase(seed, seedIndex, stageIndex, level) {
   const [development, evidence] = seed.developments[stageIndex].split(' | ');
   const stage = STAGES[stageIndex];
@@ -1769,11 +1837,10 @@ function makeCase(seed, seedIndex, stageIndex, level) {
     risk: STUNT_FRAMES[stageIndex](seed.stunt),
     help: HELP_FRAMES[stageIndex](seed.remedy),
   };
-  // Express conversations use individually written replies. Other developments
-  // retain their own case-specific replies and distinct evidence.
-  if (stageIndex === 0 && seed.conversation?.choices) {
-    Object.assign(texts, seed.conversation.choices);
-  }
+  // Hand-written openings override both the message and each reply together.
+  // Other developments retain their own case-specific replies and evidence.
+  const opening = stageIndex === 0 ? (OPENING_COPY[id] || seed.conversation) : null;
+  if (opening?.choices) Object.assign(texts, opening.choices);
   const points = { deny: 90 + (seedIndex % 4) * 10, deflect: 70 + (seedIndex % 3) * 10, risk: 155 + (seedIndex % 6) * 5, help: -70 };
   const heat = { deny: -3, deflect: -5, risk: -10, help: 28 };
   const outcomes = {
@@ -1791,12 +1858,11 @@ function makeCase(seed, seedIndex, stageIndex, level) {
     initials: customer.split(' ').map(part => part[0]).join(''),
     subject: seed.title,
     body: `${seed.premise} ${development}`,
-    customerMessage: stageIndex === 0 && seed.conversation?.customerMessage
-      ? seed.conversation.customerMessage : customerVoice(`${seed.premise} ${development}`),
+    customerMessage: opening?.customerMessage ?? customerVoice(`${seed.premise} ${development}`),
     orderId: seed.conversation?.orderId || `OD-${level.id.toUpperCase()}-${String(seedIndex + 1).padStart(3, '0')}`,
     priorEscalations: (seed.conversation?.priorEscalations || 0) + stageIndex * 2,
     internalMemo: seed.conversation?.internalMemo || INTERNAL_MEMOS[stageIndex],
-    isCurated: stageIndex === 0 && Boolean(seed.conversation),
+    isCurated: Boolean(opening),
     evidence,
     product: seed.product,
     amount: seed.amount,
