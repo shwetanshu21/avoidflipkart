@@ -115,3 +115,55 @@ main{max-width:1380px;margin:auto;padding:0 clamp(20px,4vw,64px)}.eyebrow,.tiny-
   .shift-challenges { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 15px; }
   .shift-challenges .secondary-button { justify-self: start; }
 }
+
+/* Game entry: say what the game is, make the first click obvious, and
+   keep all three mode choices in one group. The desk and result UI are unchanged. */
+.welcome-copy h1 {
+  max-width: 15ch;
+  font-size: clamp(38px, 5vw, 64px);
+  line-height: 1.04;
+  letter-spacing: -.045em;
+}
+.welcome-copy .welcome-lead {
+  max-width: 39ch;
+  color: #ffdf84;
+  font-size: clamp(17px, 2vw, 21px);
+  line-height: 1.45;
+}
+.welcome-copy .welcome-description {
+  color: #bfdaeb;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.welcome-copy .hero-actions { gap: 12px 18px; }
+.welcome-copy .hero-actions > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #bbd6e8;
+  font-size: 13px;
+}
+.mode-heading h2 { font-size: clamp(20px, 3vw, 25px); }
+.mode-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mode-card { grid-template-columns: 36px minmax(0, 1fr); grid-template-rows: 1fr auto auto; gap: 0 12px; padding: 18px; }
+.mode-card .mode-icon { width: 36px; height: 36px; }
+.mode-card .mode-copy h3 { font-size: clamp(20px, 2vw, 23px); }
+.mode-card .mode-copy p { font-size: 14px; line-height: 1.55; }
+.mode-card .mode-copy small { color: #b6cfe1; font: 11px/1.5 var(--font); letter-spacing: 0; }
+.mode-card > .primary-button, .mode-card > .secondary-button { min-height: 44px; }
+.shift-challenges { margin: 0 0 24px; }
+.boot-guide ul { padding-inline-start: 1.35em; }
+.boot-guide li { margin-block: .35em; }
+.site-footer > span { max-width: 49ch; font: 11px/1.5 var(--font); letter-spacing: 0; }
+@media (max-width: 850px) {
+  .mode-cards { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .welcome-copy h1 { max-width: 16ch; font-size: clamp(31px, 8vw, 44px); }
+  .welcome-copy .welcome-description { font-size: 14px; }
+  .hero-actions .primary-button { min-height: 44px; }
+  .mode-heading { align-items: flex-start; }
+  .mode-heading > span { max-width: 16ch; text-align: right; }
+  .mode-card > .primary-button, .mode-card > .secondary-button { grid-column: 1 / -1; }
+  .site-footer > span { font-size: 10px; }
+}

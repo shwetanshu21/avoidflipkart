@@ -153,31 +153,60 @@ function renderWelcome() {
   freezeClock(); view = 'welcome'; paused = false;
   const express = saves.express;
   const full = saves.full;
-  const daily = dailyDeck();
   const showChallenge = challengeSeed !== null && Boolean(saves[challengeMode])
     && (saves[challengeMode].game.seed !== challengeSeed || saves[challengeMode].game.caseMix !== challengeMix);
-  const resumeText = data => data ? `${data.game.phase === 'gameover' ? 'FIRED' : data.game.phase === 'complete' ? 'COMPLETED' : 'SAVED'} · ${escape(LEVELS[data.game.levelIndex].shortName)} · ${number(data.game.score)} PTS` : 'AUTOSAVES IN THIS BROWSER';
+  const resumeText = data => {
+    if (!data) return 'Saves in this browser';
+    const status = data.game.phase === 'gameover' ? 'Fired' : data.game.phase === 'complete' ? 'Completed' : 'Saved';
+    return `${status} · ${escape(LEVELS[data.game.levelIndex].shortName)} · ${number(data.game.score)} pts`;
+  };
   main.innerHTML = `${!storageAvailable ? '<div class="storage-note">Browser storage is unavailable. You can play for as long as this tab stays open.</div>' : ''}
     <section class="welcome-hero" aria-labelledby="intro-title">
-      <div class="welcome-copy"><div class="eyebrow"><span class="status-light"></span> NOW HIRING. CONSCIENCE OPTIONAL.</div>
-        <h1 id="intro-title">Customer care.<br><span>Without the care.</span></h1>
-        <p class="welcome-lead">Your parcel is missing.<br>Our employee is <em>getting promoted.</em></p>
-        <p class="welcome-description">Clock in at Flipkart. Read the complaint. Send an outrageous excuse. Climb all the way to Walmart CEO. Try not to get caught being helpful.</p>
-        <div class="hero-actions"><button class="primary-button" data-action="start-express">Clock in. Care less. ${icon('arrow')}</button><a href="#mode-title">Choose a game mode ↓</a></div><div class="welcome-badges"><span>${icon('mail')} ${number(CASES.length)} fictional cases</span><span>${icon('cup')} 7 ranks of nonsense</span></div>
+      <div class="welcome-copy">
+        <div class="eyebrow"><span class="status-light"></span> A FREE, UNOFFICIAL BROWSER GAME</div>
+        <h1 id="intro-title">Play the customer support simulator</h1>
+        <p class="welcome-lead">Your job is to close tickets. Helping the customer is a disciplinary matter.</p>
+        <p class="welcome-description">Read the complaint, pick a reply and talk your way from the support desk to the boardroom. The parcel may still be in transit.</p>
+        <div class="hero-actions">
+          <button class="primary-button" data-action="start-express">${express ? 'Continue your quick game' : 'Play a quick game'} ${icon('arrow')}</button>
+          <a href="#mode-title">See all game modes ↓</a>
+        </div>
+        <div class="welcome-badges"><span>${icon('mail')} 14 cases in a quick game</span><span>${icon('cup')} No sign-up</span></div>
       </div>
       <div class="welcome-art"><div class="art-caption"><span>MEET YOUR NEW COLLEAGUES</span><span>DESK 0042 ↙</span></div>${renderCrew()}<div class="speech-sticker">“Your concern is very<br>important to our queue.”</div><div class="art-footer">A company full of characters. None of them character references.</div></div>
     </section>
-    <section class="mode-picker" aria-labelledby="mode-title"><div class="mode-heading"><h2 id="mode-title">How quickly would you like to fail upwards?</h2><span>NO SIGN-UP. JUST QUESTIONABLE JUDGEMENT.</span></div>
-      <div class="mode-cards"><article class="mode-card express-mode"><div class="mode-icon">${icon('bolt')}</div><div class="mode-copy"><div class="eyebrow">THE LUNCH-BREAK TAKEOVER</div><h3>Express game <span>14 CASES</span></h3><p>Two cases per rank. A fresh draw each run. From headset to private jet in seven wildly unearned steps.</p><small>${resumeText(express)}</small></div><button class="primary-button" data-action="start-express">${express ? 'Resume Express' : 'Play Express'} ${icon('arrow')}</button>${express ? '<button class="mode-restart" data-action="restart-express">New Express run</button>' : ''}</article>
-      <article class="mode-card full-mode"><div class="mode-icon">${icon('badge')}</div><div class="mode-copy"><div class="eyebrow">THE LONG CORPORATE CON</div><h3>Full career <span>840 CASES</span></h3><p>Earn promotions through points, closure targets and spectacular non-answers. Cases only repeat after you exhaust a rank’s deck.</p><small>${resumeText(full)}</small></div><button class="secondary-button" data-action="start-full">${full ? 'Resume full career' : 'Start full career'} ${icon('arrow')}</button>${full ? '<button class="mode-restart" data-action="restart-full">New full career</button>' : ''}</article></div>
+    ${showChallenge ? `<section class="shift-challenges" aria-label="Shared challenge">
+      <div><span class="eyebrow">INCOMING INVITATION</span><h2>A friend sent you a shift</h2><p>Play their exact deck instead of reopening your regular ${modeName(challengeMode)} save.</p></div>
+      <button class="secondary-button" data-action="shared-shift">Play shared shift ${icon('arrow')}</button>
+    </section>` : ''}
+    <section class="mode-picker" aria-labelledby="mode-title">
+      <div class="mode-heading"><h2 id="mode-title">Choose how to play</h2><span>THREE WAYS TO FAIL UPWARDS.</span></div>
+      <div class="mode-cards">
+        <article class="mode-card express-mode">
+          <div class="mode-icon">${icon('bolt')}</div>
+          <div class="mode-copy"><div class="eyebrow">QUICK GAME</div><h3>Express <span>14 CASES</span></h3><p>Start here. Two cases per rank, with a fresh mix each time you start a new run.</p><small>${resumeText(express)}</small></div>
+          <button class="primary-button" data-action="start-express">${express ? 'Resume Express' : 'Play Express'} ${icon('arrow')}</button>
+          ${express ? '<button class="mode-restart" data-action="restart-express">New Express run</button>' : ''}
+        </article>
+        <article class="mode-card full-mode">
+          <div class="mode-icon">${icon('badge')}</div>
+          <div class="mode-copy"><div class="eyebrow">LONG GAME</div><h3>Full Career <span>${number(CASES.length)}-CASE BANK</span></h3><p>Earn promotions with points and closed tickets. You can keep playing after the final rank.</p><small>${resumeText(full)}</small></div>
+          <button class="secondary-button" data-action="start-full">${full ? 'Resume full career' : 'Start full career'} ${icon('arrow')}</button>
+          ${full ? '<button class="mode-restart" data-action="restart-full">New full career</button>' : ''}
+        </article>
+        <article class="mode-card daily-mode">
+          <div class="mode-icon">${icon('clock')}</div>
+          <div class="mode-copy"><div class="eyebrow">DAILY CHALLENGE</div><h3>Today’s shift</h3><p>Everyone gets the same 14 cases today. Come back tomorrow for a new batch of problems.</p><small>New deck at midnight UTC</small></div>
+          <button class="secondary-button" data-action="daily-shift">Play today’s shift ${icon('arrow')}</button>
+        </article>
+      </div>
     </section>
-    <section class="shift-challenges" aria-label="Special shifts">
-      <div><span class="eyebrow">DAILY CIRCULAR / <time datetime="${daily.date}">${daily.date}</time></span><h2>Today’s shift</h2><p>Everyone gets the same 14-case Express deck. New complaints every day at midnight UTC.</p></div>
-      <button class="secondary-button" data-action="daily-shift">Play today’s shift ${icon('arrow')}</button>
-      ${showChallenge ? `<div><span class="eyebrow">INCOMING INVITATION</span><h2>A friend sent you a shift</h2><p>Play their exact deck instead of reopening your regular ${modeName(challengeMode)} save.</p></div><button class="secondary-button" data-action="shared-shift">Play shared shift ${icon('arrow')}</button>` : ''}
-    </section>
-    <div class="company-ticker"><strong>HR CIRCULAR / 0042</strong><p>Empathy is a fireable offence. The employee handbook has declined to elaborate.</p><button data-action="handbook">Read the rules ${icon('arrow')}</button></div>
-    <section class="how-it-works" aria-label="How to play"><div><span>01</span><h3>They send a problem.</h3><p>Missing parcels. Phantom refunds. A toaster that is legally a hedge.</p></div><div><span>02</span><h3>You send an excuse.</h3><p>Pick a reply. The more ridiculous it is, the more management loves it.</p></div><div><span>03</span><h3>You get the corner office.</h3><p>Unless HR detects empathy. Then you get a cardboard box.</p></div></section>`;
+    <div class="company-ticker"><strong>HR REMINDER</strong><p>Empathy is a fireable offence. The employee handbook has declined to elaborate.</p><button data-action="handbook">Read the rules ${icon('arrow')}</button></div>
+    <section class="how-it-works" aria-label="How to play">
+      <div><span>01</span><h3>Read the complaint</h3><p>A missing parcel, a phantom refund, or a toaster that is legally a hedge.</p></div>
+      <div><span>02</span><h3>Choose a reply</h3><p>Outrageous excuses earn approval. You only see the points after you answer.</p></div>
+      <div><span>03</span><h3>Climb the ranks</h3><p>Keep closing tickets to rise through the company. Help too many people and HR will have questions.</p></div>
+    </section>`;
   updateHeader();
 }
 function renderHud() {
@@ -215,7 +244,7 @@ function renderCase(file) {
 }
 function renderChoices(file) {
   // Deliberately no kind, label, score, heat, or outcome hints in visible or accessible choices.
-  return `<section class="reply-composer" aria-labelledby="decision-title"><div class="composer-heading"><h3 id="decision-title">Your official reply</h3><span><kbd>1</kbd>–<kbd>4</kbd> TO SEND</span></div><p class="composer-subtitle">Pick one. Management is pretending not to watch.</p><div class="choices">${file.choices.map((choice, index) => `<button class="choice" data-choice="${escape(choice.id)}" ${paused ? 'disabled' : ''}><span class="choice-key" aria-hidden="true">${index + 1}</span><span>${escape(choice.text)}</span>${icon('arrow')}</button>`).join('')}</div><div class="composer-footer"><span>${icon('eye')} Logged in as you. Unfortunately.</span><span>↵ SEND & CLOSE</span></div></section>`;
+  return `<section class="reply-composer" aria-labelledby="decision-title"><div class="composer-heading"><h3 id="decision-title">Your official reply</h3><span><kbd>1</kbd>–<kbd>4</kbd> TO SEND</span></div><p class="composer-subtitle">Choose a reply. Management is pretending not to watch.</p><div class="choices">${file.choices.map((choice, index) => `<button class="choice" data-choice="${escape(choice.id)}" ${paused ? 'disabled' : ''}><span class="choice-key" aria-hidden="true">${index + 1}</span><span>${escape(choice.text)}</span>${icon('arrow')}</button>`).join('')}</div><div class="composer-footer"><span>${icon('eye')} Logged in as you. Unfortunately.</span><span>↵ SEND & CLOSE</span></div></section>`;
 }
 function renderResult() {
   const result = state.pendingResult;
@@ -256,7 +285,7 @@ function renderGame({ focus = false } = {}) {
   const terminal = ['gameover', 'complete'].includes(state.phase);
   const company = state.levelIndex === 6 ? 'WALMART' : 'FLIPKART';
   main.innerHTML = `${!storageAvailable ? '<div class="storage-note">This career cannot be saved in your browser. Keep this tab open to finish.</div>' : ''}
-    <div class="desk-heading"><div><span class="eyebrow"><span class="status-light"></span> ${modeName(state.mode).toUpperCase()} / ${state.mode === 'express' ? `${Math.min(state.handled, 14)} OF 14 CASES` : `SHIFT ${String(state.shift).padStart(2, '0')}`}</span><h1>${state.phase === 'review' ? 'Management would like a word.' : terminal ? state.phase === 'gameover' ? 'Your concern has been escalated. To unemployment.' : 'The problem is now global.' : 'Welcome to your dream desk job.'}</h1></div><button class="desk-home" data-action="home">${icon('home')} Change mode</button></div>
+    <div class="desk-heading"><div><span class="eyebrow"><span class="status-light"></span> ${modeName(state.mode).toUpperCase()} / ${state.mode === 'express' ? `${Math.min(state.handled, 14)} OF 14 CASES` : `SHIFT ${String(state.shift).padStart(2, '0')}`}</span><h1>${state.phase === 'review' ? 'Management would like a word.' : terminal ? state.phase === 'gameover' ? 'Your concern has been escalated. To unemployment.' : 'The problem is now global.' : 'Your support inbox'}</h1></div><button class="desk-home" data-action="home">${icon('home')} Change mode</button></div>
     ${renderHud()}<div class="workstation ${paused ? 'is-paused' : ''}"><div class="monitor-bezel"><div class="monitor-camera" aria-hidden="true"></div><div class="monitor-screen"><div class="os-topbar"><div class="os-brand">${fkMark(state.levelIndex === 6 ? 'W' : 'FK')}<span>${company}<b>CARE OS</b></span><small>EMPLOYEE PORTAL</small></div><div class="os-status"><span class="connection-dot"></span>${state.phase === 'review' ? 'HR HAS ENTERED THE CHAT' : terminal ? 'SESSION ENDED' : 'CONNECTED TO THE PROBLEM'}<span class="window-controls" aria-hidden="true">— □ ×</span></div></div>
     <div class="work-window ${terminal ? 'terminal-window' : ''}">${!terminal ? renderSidebar(file) : ''}<div class="inbox-window">${state.phase === 'review' ? renderReview() : terminal ? renderTerminal() : `${renderCase(file)}${state.phase === 'result' ? renderResult() : renderChoices(file)}`}</div></div>
     <div class="os-bottom"><span>${icon('badge')} ${escape(getLevel(state).name)}</span><span>ALL SYSTEMS NOMINAL. CUSTOMERS DISAGREE.</span><span>${state.mode === 'express' ? 'EXPRESS' : 'FULL CAREER'} · LOCAL SAVE ${storageAvailable ? '✓' : 'OFF'}</span></div></div><div class="monitor-chin"><span>CLOSED<span class="yellow">.</span></span><span>PROPERTY OF ${company}. INCLUDING YOUR AFTERNOON.</span><i class="power-light"></i></div></div><div class="monitor-stand" aria-hidden="true"></div><div class="desk-accessories" aria-hidden="true"><span class="desk-note">REMINDER:<br><b>Close the ticket.<br>Not the loop.</b></span><div class="keyboard">${Array.from({ length: 40 }, (_, i) => `<i class="${i === 37 ? 'spacebar' : ''}"></i>`).join('')}</div><div class="chai-mug"><span>World’s<br>okayest<br>employee</span></div></div>

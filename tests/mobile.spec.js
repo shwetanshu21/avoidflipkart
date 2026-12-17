@@ -124,6 +124,29 @@ test('manual sharing remains readable and dismissible when copying is denied', a
   await noHorizontalOverflow(page);
 });
 
+test('the invitation explains the joke and makes all three game modes easy to find', async ({ page }, info) => {
+  await ready(page, '/game/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Play the customer support simulator' })).toBeVisible();
+  await expect(page.getByText('Your job is to close tickets. Helping the customer is a disciplinary matter.')).toBeVisible();
+  const start = page.getByRole('button', { name: /Play a quick game/ });
+  await expect(start).toBeVisible();
+  await touchTarget(start);
+  await screenshot(page, info, 'clear-game-invitation');
+  await activate(page.getByRole('link', { name: /See all game modes/ }));
+  await expect(page.locator('#mode-title')).toHaveText('Choose how to play');
+  const modes = page.locator('.mode-cards');
+  await expect(modes.locator('article')).toHaveCount(3);
+  for (const name of [/Play Express/, /Start full career/, /Play today’s shift/]) {
+    const button = modes.getByRole('button', { name });
+    await expect(button).toBeVisible();
+    await touchTarget(button);
+  }
+  await noHorizontalOverflow(page);
+  await activate(start);
+  await expect(page.getByRole('heading', { name: 'Your support inbox' })).toBeVisible();
+  await expect(page.locator('#case-title')).toBeVisible();
+});
+
 test('game controls, history, achievements, pause and separate career saves stay usable', async ({ page }, info) => {
   await ready(page, gameURL);
   await expect(page.getByRole('button', { name: /Play Express/ })).toBeVisible();
@@ -305,8 +328,8 @@ test.describe('readable without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
   test('the game has a useful crawlable description, mode guide and casebook link', async ({ page }) => {
     await page.goto('/game/');
-    await expect(page.getByRole('heading', { name: 'CLOSED. The unofficial Flipkart customer-care game' })).toBeVisible();
-    await expect(page.getByText(/daily shift lets friends play the same deck/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Play the customer support simulator' })).toBeVisible();
+    await expect(page.getByText(/Everyone plays the same 14 cases each day/)).toBeVisible();
     await expect(page.getByRole('link', { name: 'documented Flipkart delivery casebook' })).toHaveAttribute('href', '/');
   });
 

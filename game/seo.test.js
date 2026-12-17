@@ -7,7 +7,14 @@ const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 test('the playable game has one indexable URL and an honest rich preview', () => {
   const html = read('./index.html');
   const canonical = 'https://avoidflipkart.com/game/';
-  assert.match(html, /<title>[^<]*Flipkart Customer Care Game/);
+  const title = html.match(/<title>([^<]+)<\/title>/)?.[1];
+  const description = html.match(/<meta name="description" content="([^"]+)"/)?.[1];
+  assert.equal(title, 'CLOSED. | Unofficial Flipkart Support Simulator');
+  assert.ok(title.length <= 60);
+  assert.match(description, /^A free browser game about failing upwards in customer support\./);
+  assert.ok(description.length <= 160);
+  assert.equal(html.match(/property="og:title" content="([^"]+)"/)?.[1], html.match(/name="twitter:title" content="([^"]+)"/)?.[1]);
+  assert.equal(html.match(/property="og:description" content="([^"]+)"/)?.[1], html.match(/name="twitter:description" content="([^"]+)"/)?.[1]);
   assert.equal(html.match(/<link rel="canonical" href="([^"]+)"/)?.[1], canonical);
   assert.equal(html.match(/<meta property="og:url" content="([^"]+)"/)?.[1], canonical);
   assert.match(html, /<meta name="twitter:image" content="https:\/\/avoidflipkart\.com\/game\/social\.png/);
