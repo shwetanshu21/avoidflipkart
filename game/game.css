@@ -150,7 +150,11 @@ main{max-width:1380px;margin:auto;padding:0 clamp(20px,4vw,64px)}.eyebrow,.tiny-
 .mode-card .mode-copy h3 { font-size: clamp(20px, 2vw, 23px); }
 .mode-card .mode-copy p { font-size: 14px; line-height: 1.55; }
 .mode-card .mode-copy small { color: #b6cfe1; font: 11px/1.5 var(--font); letter-spacing: 0; }
-.mode-card > .primary-button, .mode-card > .secondary-button { min-height: 44px; }
+.mode-card > .primary-button, .mode-card > .secondary-button {
+  grid-column: 1 / -1;
+  min-width: 44px;
+  min-height: 44px;
+}
 .shift-challenges { margin: 0 0 24px; }
 .boot-guide ul { padding-inline-start: 1.35em; }
 .boot-guide li { margin-block: .35em; }
@@ -164,6 +168,5 @@ main{max-width:1380px;margin:auto;padding:0 clamp(20px,4vw,64px)}.eyebrow,.tiny-
   .hero-actions .primary-button { min-height: 44px; }
   .mode-heading { align-items: flex-start; }
   .mode-heading > span { max-width: 16ch; text-align: right; }
-  .mode-card > .primary-button, .mode-card > .secondary-button { grid-column: 1 / -1; }
   .site-footer > span { font-size: 10px; }
 }
