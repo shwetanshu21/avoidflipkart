@@ -37,6 +37,12 @@ The game's deliberate inversion is consistent: ordinary denials and referrals ea
 
 All customers, incidents, internal documents and policies are fictional. The case text is bundled locally and works without a content service.
 
+## Customer queue editorial check
+
+Review each situation as a customer, not as someone with a staff login. A ticket should name a concrete order, payment, return, or support problem and give the player a reply that actually addresses it. A customer quote can cite something they received or observed. A routing trace or quality report belongs under the separate support note, not in the customer’s message. The evidence label must describe evidence the scenario actually supplies.
+
+The December audit reviewed all 140 scenario families across seven ranks. It split out 7 staff/training, 5 metrics/reporting, 9 corporate/governance, and 9 weak or generic customer families for full six-stage rewrites (180 tickets). Another 19 families (114 tickets) received a concrete first-person complaint and a specific remedy while keeping their original evidence and developments. Elsewhere, actual authored quotes remain quotes; third-person context is a labelled case summary rather than a faux transcript. The workforce and governance premises took the form of visible order symptoms or were dropped. The review covers Full and both Express entry points, including Daily. No case ID, choice ID, seed algorithm or scoring was changed.
+
 ## Verification
 
 Run `node --test game/content.test.js`. Tests check counts, stable IDs, six distinct developments per situation, unique evidence, the four choice kinds, shuffled answer positions, correct incentive directions, 14 original Express cases, 56 unique original Express replies, required conversation metadata, readable length limits and the absence of pre-answer scoring hints.

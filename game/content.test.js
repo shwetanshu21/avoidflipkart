@@ -168,3 +168,35 @@ test('reference-inspired scenarios contain distinct developments and specific In
   assert.equal(CASES.filter(item => item.isCurated).length, 22);
   for (const level of LEVELS) assert.ok(casesFor(level.id).filter(item => item.isCurated).length >= 3);
 });
+
+test('the queue separates real customer messages from staff-side case notes on all 840 tickets', () => {
+  const reasons = new Map();
+  for (const item of CASES) {
+    assert.ok(['customer', 'summary'].includes(item.messageSource), item.id);
+    assert.ok(wordCount(item.customerMessage) <= 60, item.id);
+    if (item.messageSource === 'summary') {
+      assert.ok(item.caseNote, item.id);
+      assert.equal(item.customerMessage.includes(item.caseNote), false, item.id);
+    }
+    if (!item.editorialReason) continue;
+    reasons.set(item.editorialReason, (reasons.get(item.editorialReason) || 0) + 1);
+    assert.equal(item.messageSource, 'customer', item.id);
+    assert.match(item.customerMessage, /\b(?:I|my|me|we|our)\b/iu, item.id);
+    if (item.editorialReason !== 'anchor') assert.equal(item.caseNote, null, item.id);
+    assert.doesNotMatch(item.customerMessage, /\b(?:rota|payroll|departed agents|board receives|denominator|unresolved customers’ contracts)\b/iu, item.id);
+  }
+  assert.deepEqual(Object.fromEntries(reasons), { metrics: 30, staff: 42, weak: 54, anchor: 114, corporate: 54 });
+});
+
+test('the missing shift family now concerns the same cracked cooktop across six customer follow-ups', () => {
+  const variants = CASES.filter(item => item.id.startsWith('lead-02-'));
+  assert.equal(variants.length, 6);
+  assert.equal(new Set(variants.map(item => item.customerMessage)).size, 6);
+  for (const incident of variants) {
+    assert.equal(incident.subject, 'My replacement callback never comes');
+    assert.match(incident.customerMessage, /cooktop arrived cracked/iu);
+    assert.match(incident.evidence, /call|return|booking|closure|appointment|chat/iu);
+    assert.doesNotMatch(JSON.stringify(incident), /rota|payroll|departed agent|staffing reconciliation/iu);
+    assert.match(incident.choices.find(choice => choice.kind === 'help').text, /callback from a named agent.*arrange a pickup for the cracked cooktop/iu);
+  }
+});

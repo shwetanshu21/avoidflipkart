@@ -235,12 +235,13 @@ function renderSidebar(file) {
 }
 function renderCase(file) {
   const evidence = Array.isArray(file.evidence) ? file.evidence.join(' · ') : file.evidence;
+  const directMessage = file.messageSource === 'customer';
   const ticket = String(state.phase === 'result' ? state.handled : state.handled + 1).padStart(5, '0');
   return `<div class="inbox-toolbar"><span>${icon('mail')} ${escape(getLevel(state).channel || 'CUSTOMER INBOX')}</span><div id="case-timer" class="case-timer"></div></div>
     <article class="customer-message" aria-labelledby="case-title"><div class="message-meta"><span>INC-${ticket}</span><span>${escape(file.tag || 'CUSTOMER COMPLAINT')}</span><span class="unread-dot">${state.phase === 'result' ? 'REPLIED' : 'NEW MESSAGE'}</span></div>
-    <div class="customer-line"><div class="customer-avatar" aria-hidden="true">${escape(file.initials || file.customer?.slice(0, 2) || 'CC')}</div><div><strong>${escape(file.customer)}</strong><p>to ${state.levelIndex === 6 ? 'Walmart' : 'Flipkart'} customer care <span>· just now</span></p></div><span class="attachment-amount">${escape(file.amount || '')}</span></div>
+    <div class="customer-line"><div class="customer-avatar" aria-hidden="true">${escape(file.initials || file.customer?.slice(0, 2) || 'CC')}</div><div><strong>${escape(file.customer)}</strong><p>${directMessage ? `Customer message · ${state.levelIndex === 6 ? 'Walmart' : 'Flipkart'} support` : 'Customer · Support case summary'}</p></div></div>
     <h2 id="case-title" tabindex="-1">${escape(file.isCurated ? file.subject : file.title)}</h2><div class="message-bubble"><p>${escape(file.customerMessage || file.body)}</p><span class="message-tail" aria-hidden="true"></span></div>
-    <details class="evidence"><summary>${icon('clip')} Evidence attached <span>OPEN FILE</span></summary><p><strong>${escape(file.orderId || 'ORDER RECORD')}</strong>${file.priorEscalations ? ` · ${file.priorEscalations} previous escalations` : ''}<br>${escape(evidence)}</p></details></article>`;
+    <details class="evidence"><summary>${icon('clip')} Case file <span>OPEN FILE</span></summary><p><strong>${escape(file.orderId || 'ORDER RECORD')}</strong>${file.priorEscalations ? ` · ${file.priorEscalations} previous escalations` : ''}<br><strong>Evidence:</strong> ${escape(evidence)}</p>${file.caseNote ? `<p><strong>Support note:</strong> ${escape(file.caseNote)}</p>` : ''}</details></article>`;
 }
 function renderChoices(file) {
   // Deliberately no kind, label, score, heat, or outcome hints in visible or accessible choices.

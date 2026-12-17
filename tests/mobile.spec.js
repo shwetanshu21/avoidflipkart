@@ -343,3 +343,25 @@ test.describe('readable without JavaScript', () => {
     await expect(page.locator('.phrase-list details').nth(1)).toHaveAttribute('open', '');
   });
 });
+
+test('the reported staffing case renders a customer problem, its evidence and a useful reply', async ({ page }) => {
+  await ready(page, '/game/?mode=express&seed=25&mix=2');
+  await activate(page.getByRole('button', { name: /Play Express/ }));
+  let state = createState(25, 'express');
+  for (let i = 0; i < 5; i += 1) {
+    const choice = getCurrentCase(state).choices.find(item => item.kind === 'risk');
+    await activate(page.locator(`[data-choice="${choice.id}"]`));
+    await continueCase(page);
+    state = advanceCase(resolveChoice(state, choice.id, 7300));
+  }
+  expect(state.caseId).toBe('lead-02-1');
+  await expect(page.locator('#case-title')).toContainText('My replacement callback never comes');
+  await expect(page.locator('.customer-message')).toContainText('Customer message');
+  await expect(page.locator('.message-bubble')).toContainText('My induction cooktop arrived cracked');
+  await expect(page.locator('.message-bubble')).not.toContainText(/rota|payroll|departed/i);
+  await activate(page.getByText('Case file', { exact: false }).filter({ hasText: 'OPEN FILE' }));
+  await expect(page.locator('.evidence')).toContainText('Callback appointment and phone call history');
+  await expect(page.locator('.evidence')).not.toContainText('Support note');
+  await expect(page.getByRole('button', { name: /callback from a named agent.*arrange a pickup for the cracked cooktop/i })).toBeVisible();
+  await noHorizontalOverflow(page);
+});

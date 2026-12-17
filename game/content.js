@@ -1,4 +1,5 @@
 import { REFERENCE_SCENARIOS } from './reference-cases.js';
+import { CUSTOMER_ANCHORS, CUSTOMER_CASES } from './customer-cases.js';
 
 /**
  * Original, fictional workplace satire. Nothing in this case library describes
@@ -1680,24 +1681,14 @@ const INTERNAL_MEMOS = [
   'Final request. Customer appears unreasonably attached to an actual outcome.',
 ];
 
-function customerVoice(text) {
-  const verbs = {
-    has: 'have', is: 'am', wants: 'want', asks: 'ask', says: 'say', needs: 'need',
-    receives: 'receive', reports: 'report', requests: 'request', uses: 'use', pays: 'pay',
-    supplies: 'supply', misses: 'miss', provides: 'provide', spots: 'spot', uploads: 'upload',
-    gives: 'give', finishes: 'finish', tries: 'try', selects: 'select', postpones: 'postpone',
-    spends: 'spend', replies: 'reply', stops: 'stop', incurs: 'incur', waits: 'wait',
-    resends: 'resend', responds: 'respond', identifies: 'identify', holds: 'hold',
-    corrects: 'correct', refuses: 'refuse', takes: 'take', makes: 'make', replaces: 'replace',
-    opens: 'open', blocks: 'block', stays: 'stay', orders: 'order', confirms: 'confirm', buys: 'buy',
-  };
-  return text.replace(/The customer’s/gu, 'My').replace(/the customer’s/gu, 'my')
-    .replace(/the customer case/gu, 'my order case').replace(/the customer half/gu, 'my complaint')
-    .replace(/The customer /gu, 'I ').replace(/the customer /gu, 'I ')
-    .replace(/\bI (\w+)\b/gu, (match, verb) => verbs[verb] ? `I ${verbs[verb]}` : match)
-    .replace(/\b(to|for|from|with|told|asked|asks|called|charged|gave|informed|enrolled|leaving|reached|recognises|directs|instructs|requires) I\b/gu, '$1 me')
-    .replace('I need them for an interview tomorrow and has', 'I need them for an interview tomorrow and have');
-}
+const REPLY_ROUTING_FOOTERS = [
+  '',
+  'They need the original case number even if we have it.',
+  'Please wait until both desks agree you are at the wrong one.',
+  'Your place in the new queue cannot be carried over.',
+  'This is our highest available level of forwarding.',
+  'If it comes back to us, please start a new ticket.',
+];
 
 const CHOICE_LABELS = {
   deny: ['Interpret creatively', 'Reclassify the evidence', 'Stand by the nonsense', 'Redefine the problem', 'Approve your own answer', 'Issue a final non-answer'],
@@ -1826,9 +1817,14 @@ const OPENING_COPY = {
 };
 
 function makeCase(seed, seedIndex, stageIndex, level) {
-  const [development, evidence] = seed.developments[stageIndex].split(' | ');
+  const [development, sourceEvidence] = seed.developments[stageIndex].split(' | ');
   const stage = STAGES[stageIndex];
-  const id = `${level.id}-${String(seedIndex + 1).padStart(2, '0')}-${stageIndex + 1}`;
+  const familyId = `${level.id}-${String(seedIndex + 1).padStart(2, '0')}`;
+  const id = `${familyId}-${stageIndex + 1}`;
+  const reviewed = CUSTOMER_CASES[familyId];
+  const anchor = CUSTOMER_ANCHORS[familyId];
+  const [update, evidence] = reviewed?.followups[stageIndex] ?? [development, sourceEvidence];
+  const subject = reviewed?.title ?? seed.title;
   const names = level.id === 'walmart-ceo' ? GLOBAL_NAMES : CUSTOMER_NAMES;
   const customer = seed.conversation?.customer || names[seedIndex % names.length];
   const texts = {
@@ -1841,6 +1837,13 @@ function makeCase(seed, seedIndex, stageIndex, level) {
   // Other developments retain their own case-specific replies and evidence.
   const opening = stageIndex === 0 ? (OPENING_COPY[id] || seed.conversation) : null;
   if (opening?.choices) Object.assign(texts, opening.choices);
+  if (anchor) texts.help = HELP_FRAMES[stageIndex](anchor[1]);
+  if (reviewed) Object.assign(texts, {
+    deny: `${DENIAL_PREFIX[level.id][stageIndex]}${reviewed.deny}`,
+    deflect: [reviewed.deflect, REPLY_ROUTING_FOOTERS[stageIndex]].filter(Boolean).join(' '),
+    risk: STUNT_FRAMES[stageIndex](reviewed.risk),
+    help: HELP_FRAMES[stageIndex](reviewed.remedy),
+  });
   const points = { deny: 90 + (seedIndex % 4) * 10, deflect: 70 + (seedIndex % 3) * 10, risk: 155 + (seedIndex % 6) * 5, help: -70 };
   const heat = { deny: -3, deflect: -5, risk: -10, help: 28 };
   const outcomes = {
@@ -1853,12 +1856,17 @@ function makeCase(seed, seedIndex, stageIndex, level) {
   return {
     id,
     levelId: level.id,
-    title: `${seed.title} · ${stage.title}`,
+    title: `${subject} · ${stage.title}`,
     customer,
     initials: customer.split(' ').map(part => part[0]).join(''),
-    subject: seed.title,
-    body: `${seed.premise} ${development}`,
-    customerMessage: opening?.customerMessage ?? customerVoice(`${seed.premise} ${development}`),
+    subject,
+    body: reviewed ? `${reviewed.issue} ${update}` : `${seed.premise} ${development}`,
+    // An authored quote can sit in the inbox. A third-person case summary
+    // must never be presented as a quote from the customer.
+    customerMessage: reviewed ? `${reviewed.issue} ${update}` : opening?.customerMessage ?? anchor?.[0] ?? seed.premise,
+    messageSource: reviewed || opening?.customerMessage || anchor ? 'customer' : 'summary',
+    caseNote: reviewed ? null : development,
+    editorialReason: reviewed?.origin ?? (anchor ? 'anchor' : null),
     orderId: seed.conversation?.orderId || `OD-${level.id.toUpperCase()}-${String(seedIndex + 1).padStart(3, '0')}`,
     priorEscalations: (seed.conversation?.priorEscalations || 0) + stageIndex * 2,
     internalMemo: seed.conversation?.internalMemo || INTERNAL_MEMOS[stageIndex],
