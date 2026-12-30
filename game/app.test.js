@@ -11,7 +11,7 @@ import * as content from './content.js';
 // https://html.spec.whatwg.org/multipage/interactive-elements.html#close-the-dialog
 const appModuleUrl = new URL('./app.js', import.meta.url);
 const controller = readFileSync(appModuleUrl, 'utf8')
-  .replace(/^import .+;\n/gm, '')
+  .replace(/^import .+;\r?\n/gm, '')
   .replace(/\bimport\.meta\.url\b/g, JSON.stringify(appModuleUrl.href));
 
 function mount(storage = {}, { width = 1200, reducedMotion = true, search = '' } = {}) {

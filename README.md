@@ -101,9 +101,9 @@ Adding a new scenario requires six distinct `development | evidence` entries and
 
 ## Deploy and search metadata
 
-The site is published at `https://avoidflipkart.com/`. The canonical URL, Open Graph/Twitter card (`og-image.jpg`, 1200×630), connected `WebSite`, `WebPage`, `Article` and `Organization` structured data, `sitemap.xml` and `robots.txt` all use that address; update them together if the domain changes. When content changes, update `dateModified`/`article:modified_time` in `index.html` and `lastmod` in `sitemap.xml`. After deployment, submit the sitemap in Google Search Console and Bing Webmaster Tools. Indexing and ranking are controlled by search engines.
+The site is published at `https://avoidflipkart.com/`. The canonical URL, Open Graph/Twitter card (`og-image.jpg`, 1200×630), connected `WebSite`, `WebPage`, `Article`, `FAQPage` and `Organization` structured data, `sitemap.xml` and `robots.txt` all use that address; update them together if the domain changes. When content changes, update `dateModified`/`article:modified_time` in `index.html` and `lastmod` in `sitemap.xml`. After deployment, submit the sitemap in Google Search Console and Bing Webmaster Tools. Indexing and ranking are controlled by search engines.
 
-`/index.html` permanently redirects to `/`. The Markdown edition has an HTTP canonical link to the HTML account, and the existing Markdown content-negotiation route remains available. Keep the HTML, Markdown and read-only API facts aligned when updating the record.
+`/index.html` and `/game` permanently redirect to `/` and `/game/`, and `www.avoidflipkart.com` redirects to the apex domain. `/styles.css` and `/site.js` are served with immutable caching, so bump their `?v=` query in `index.html` whenever either file changes. API endpoints and developer docs carry `X-Robots-Tag: noindex`. The Markdown edition has an HTTP canonical link to the HTML account, and the existing Markdown content-negotiation route remains available. Keep the HTML, Markdown and read-only API facts aligned when updating the record.
 
 The casebook's illustrative images are served as WebP. Their full-resolution source PNGs are kept outside the repository.
 

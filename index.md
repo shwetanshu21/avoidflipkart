@@ -394,6 +394,10 @@ No. It shows an answer about a different spelling and repeated assurances. Neith
 
 No. This is an independent customer account with satirical commentary, not a Flipkart or Walmart service. It cannot look up orders, issue refunds or resolve complaints. Please do not share order numbers, payment details or OTPs here.
 
+### How do I complain about a delayed Flipkart order?
+
+This site cannot act on orders. For a pending Flipkart order, use Flipkart’s help centre at [flipkart.com/helpcentre](https://www.flipkart.com/helpcentre). In India, consumers can also register a grievance with the National Consumer Helpline on 1915 or at [consumerhelpline.gov.in](https://consumerhelpline.gov.in/), and file a complaint with a Consumer Disputes Redressal Commission through the government’s e-Jagriti portal at [e-jagriti.gov.in](https://e-jagriti.gov.in/). This is general information, not legal advice; this account records one customer’s experience and does not establish outcomes for anyone else.
+
 SOURCE NOTES
 
 ## [The receipts are real. The metaphors are mine.](https://avoidflipkart.com/#about)
