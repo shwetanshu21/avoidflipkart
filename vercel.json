@@ -62,7 +62,10 @@
     "entrypoint": "proxy.js",
     "matcher": [
       "/",
-      "/game/"
+      "/game/",
+      "/flipkart-delayed-delivery/",
+      "/flipkart-complaint-resolved-not-delivered/",
+      "/flipkart-black-priority-support/"
     ]
   },
   "headers": [
