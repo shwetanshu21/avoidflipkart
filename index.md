@@ -52,6 +52,8 @@ Five orders. One increasingly decorative calendar. **Snapshot: 6 November 2026.*
 
 Dates are from the recorded account, not live tracking. “30 days” is the software order-to-delivery interval; its original promised date is not established.
 
+If your own order is delayed or stuck on “out for delivery”, the practical guide is [Flipkart order delayed or out for delivery not delivered? What you can do](https://avoidflipkart.com/flipkart-delayed-delivery/).
+
 SELECTED HIGHLIGHTS FROM THE WAIT
 
 ## [You couldn’t make it up. We didn’t have to.](https://avoidflipkart.com/#highlights-heading)
@@ -226,6 +228,8 @@ I had assumed the entrance requirement for delivery was turning up.
 
 The original order was cancelled on 4 November; a replacement was expected on **11 November**. On 6 November, with no stand delivered, the complaint was marked **“resolved”**. One of us was clearly using the word recreationally.
 
+If you are in the same position, read the practical guide: [Flipkart complaint marked resolved but not delivered — what to do next](https://avoidflipkart.com/flipkart-complaint-resolved-not-delivered/).
+
 ### [The trimmer](https://avoidflipkart.com/#trimmer-story)
 
 Philips MG3760/33 multigroomer
@@ -271,6 +275,8 @@ I had bought a 12-month Flipkart BLACK membership advertising:
 > “Priority Customer Support 24x7 no queue no bot”
 
 The priority channel put me behind dozens of other customers. It was VIP darshan, except the deity kept asking me to check WhatsApp.
+
+Read the full record of [Flipkart BLACK priority support and the “no queue, no bot” queue](https://avoidflipkart.com/flipkart-black-priority-support/).
 
 *20 October 2026*
 

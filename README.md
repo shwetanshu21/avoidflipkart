@@ -8,6 +8,8 @@ The root page opens with a satirical editorial cover, a short factual summary an
 
 `index.html` contains the complete readable account. `styles.css` supplies the responsive navy, pale-paper and amber design. `site.js` progressively adds board filters, phrasebook cycling, reading progress and manual sharing; the article and native disclosures work without JavaScript. `index.md` is the synchronized Markdown edition, and `api/summary.js` and `api/mcp.js` expose the factual record. Thirty days for the Microsoft licences means order-to-reported-delivery time; it is not a lateness claim.
 
+Three standalone complaint guides target specific searches: `flipkart-delayed-delivery/`, `flipkart-complaint-resolved-not-delivered/` and `flipkart-black-priority-support/`. Each is a static `index.html` styled by `guides.css`, with its own `Article` and `FAQPage` structured data, canonical URL, sitemap entry and cross-links from the matching casebook section and the other guides. Update `dateModified` on a guide whenever its content changes.
+
 ## CLOSED. — the game
 
 ![CLOSED game preview](docs/closed-preview.jpg)
@@ -103,7 +105,7 @@ Adding a new scenario requires six distinct `development | evidence` entries and
 
 The site is published at `https://avoidflipkart.com/`. The canonical URL, Open Graph/Twitter card (`og-image.jpg`, 1200×630), connected `WebSite`, `WebPage`, `Article`, `FAQPage` and `Organization` structured data, `sitemap.xml` and `robots.txt` all use that address; update them together if the domain changes. When content changes, update `dateModified`/`article:modified_time` in `index.html` and `lastmod` in `sitemap.xml`. After deployment, submit the sitemap in Google Search Console and Bing Webmaster Tools. Indexing and ranking are controlled by search engines.
 
-`/index.html` and `/game` permanently redirect to `/` and `/game/`, and `www.avoidflipkart.com` redirects to the apex domain. `/styles.css` and `/site.js` are served with immutable caching, so bump their `?v=` query in `index.html` whenever either file changes. API endpoints and developer docs carry `X-Robots-Tag: noindex`. The Markdown edition has an HTTP canonical link to the HTML account, and the existing Markdown content-negotiation route remains available. Keep the HTML, Markdown and read-only API facts aligned when updating the record.
+`/index.html`, `/game` and the three complaint guide paths without trailing slashes permanently redirect to their canonical URLs, and `www.avoidflipkart.com` redirects to the apex domain. `/styles.css`, `/guides.css` and `/site.js` are served with immutable caching, so bump their `?v=` query in the page that loads them whenever either file changes. API endpoints and developer docs carry `X-Robots-Tag: noindex`. The Markdown edition has an HTTP canonical link to the HTML account, and the existing Markdown content-negotiation route remains available. Keep the HTML, Markdown and read-only API facts aligned when updating the record.
 
 The casebook's illustrative images are served as WebP. Their full-resolution source PNGs are kept outside the repository.
 

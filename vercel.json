@@ -26,6 +26,36 @@
       "source": "/game/index.html",
       "destination": "/game/",
       "permanent": true
+    },
+    {
+      "source": "/flipkart-delayed-delivery",
+      "destination": "/flipkart-delayed-delivery/",
+      "permanent": true
+    },
+    {
+      "source": "/flipkart-delayed-delivery/index.html",
+      "destination": "/flipkart-delayed-delivery/",
+      "permanent": true
+    },
+    {
+      "source": "/flipkart-complaint-resolved-not-delivered",
+      "destination": "/flipkart-complaint-resolved-not-delivered/",
+      "permanent": true
+    },
+    {
+      "source": "/flipkart-complaint-resolved-not-delivered/index.html",
+      "destination": "/flipkart-complaint-resolved-not-delivered/",
+      "permanent": true
+    },
+    {
+      "source": "/flipkart-black-priority-support",
+      "destination": "/flipkart-black-priority-support/",
+      "permanent": true
+    },
+    {
+      "source": "/flipkart-black-priority-support/index.html",
+      "destination": "/flipkart-black-priority-support/",
+      "permanent": true
     }
   ],
   "proxy": {
@@ -60,6 +90,15 @@
     },
     {
       "source": "/site.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/guides.css",
       "headers": [
         {
           "key": "Cache-Control",
