@@ -31,7 +31,8 @@
   "proxy": {
     "entrypoint": "proxy.js",
     "matcher": [
-      "/"
+      "/",
+      "/game/"
     ]
   },
   "headers": [
